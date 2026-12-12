@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = '2.1';
+const VERSION = '2.2';
 const DRIVE = 'https://www.googleapis.com/drive/v3/files';
 const AUDIO_EXT = /\.(mp3|m4a|aac|wav|mp4|m4b|ogg|oga|opus|flac|aiff?)$/i;
 const IMAGE_EXT = /\.(jpe?g|png|webp|gif|heic|heif)$/i;
@@ -207,12 +207,14 @@ const isDownloaded = (t) => !!state.files[t.id];
 const isFresh = (t) => state.files[t.id] === t.modifiedTime;
 
 /* ================= Завантаження аудіо ================= */
-async function openTrackStream(track, signal) {
+// offset > 0 — докачування з місця обриву (запит Range)
+async function openTrackStream(track, signal, offset = 0) {
   const id = encodeURIComponent(track.id);
+  const headers = offset > 0 ? { Range: `bytes=${offset}-` } : {};
   const proxy = proxyUrl();
   if (proxy) {
     try {
-      const res = await fetch(`${proxy}/?id=${id}`, { signal });
+      const res = await fetch(`${proxy}/?id=${id}`, { signal, headers });
       const ct = res.headers.get('content-type') || '';
       if (res.ok && !/text\/html|application\/json/i.test(ct)) return res;
     } catch (e) {
@@ -221,27 +223,60 @@ async function openTrackStream(track, signal) {
   }
   let res;
   try {
-    res = await fetch(`${DRIVE}/${id}?alt=media&supportsAllDrives=true&key=${encodeURIComponent(apiKey())}`, { signal });
+    res = await fetch(`${DRIVE}/${id}?alt=media&supportsAllDrives=true&key=${encodeURIComponent(apiKey())}`, { signal, headers });
   } catch (e) {
     if (e.name === 'AbortError') throw e;
-    throw new Error('Google тимчасово не віддає файл. Спробуй пізніше.');
+    const err = new Error('Google тимчасово не віддає файл. Спробуй пізніше.');
+    err.retryable = true;
+    throw err;
   }
   if (!res.ok) throw await driveError(res);
   return res;
 }
 
-async function readBody(res, onBytes) {
-  if (!res.body || !res.body.getReader) { const b = await res.blob(); onBytes(b.size); return [b]; }
+async function readBody(res, onChunk) {
+  if (!res.body || !res.body.getReader) { onChunk(new Uint8Array(await res.arrayBuffer())); return; }
   const reader = res.body.getReader();
-  const chunks = [];
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
-    chunks.push(value);
-    onBytes(value.byteLength);
+    onChunk(value);
   }
-  return chunks;
 }
+
+/* Екран не гасне, поки йдуть завантаження (iOS знімає блокування, коли застосунок згорнуто,
+   тому відновлюємо його щоразу, як застосунок знову на екрані). */
+let wakeLock = null;
+async function syncWakeLock() {
+  const need = downloads.size > 0 || (state.bulk && !state.bulk.paused);
+  if (need && !wakeLock && document.visibilityState === 'visible' && navigator.wakeLock) {
+    try {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+    } catch (_) { /* ignore */ }
+  } else if (!need && wakeLock) {
+    wakeLock.release().catch(() => {}); wakeLock = null;
+  }
+}
+document.addEventListener('visibilitychange', syncWakeLock);
+
+// Чекаємо, поки застосунок знову відкритий і є інтернет
+function waitUntilActive() {
+  return new Promise((resolve) => {
+    const ok = () => document.visibilityState === 'visible' && navigator.onLine;
+    if (ok()) { resolve(); return; }
+    const check = () => { if (ok()) { cleanup(); resolve(); } };
+    const cleanup = () => {
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('online', check);
+      clearInterval(timer);
+    };
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('online', check);
+    const timer = setInterval(check, 2000);
+  });
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function probeDuration(blob) {
   return new Promise((resolve) => {
@@ -261,24 +296,62 @@ async function saveDuration(id, sec) {
   await kvSet('durations', state.durations);
 }
 
-const downloads = new Map(); // id -> { ctrl, loaded, pct, listeners, promise }
+const downloads = new Map(); // id -> { ctrl, keep, loaded, pct, listeners, promise }
+const partials = new Map();  // id -> { chunks, loaded } — недокачані частини (для паузи й обривів)
+
 function ensureDownloaded(t, onBytes) {
   if (isFresh(t)) return Promise.resolve();
   let entry = downloads.get(t.id);
   if (entry) { if (onBytes) entry.listeners.push(onBytes); return entry.promise; }
-  entry = { ctrl: new AbortController(), loaded: 0, pct: 0, listeners: onBytes ? [onBytes] : [] };
+  const part = partials.get(t.id) || { chunks: [], loaded: 0 };
+  partials.set(t.id, part);
+  entry = { ctrl: new AbortController(), keep: false, loaded: part.loaded, listeners: onBytes ? [onBytes] : [] };
+  entry.pct = t.size ? Math.min(99, Math.floor((part.loaded / t.size) * 100)) : 0;
   downloads.set(t.id, entry);
+  syncWakeLock();
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (_) { /* ignore */ }
+  const outer = entry.ctrl.signal;
   entry.promise = (async () => {
+    let ok = false;
     try {
-      const res = await openTrackStream(t, entry.ctrl.signal);
-      const chunks = await readBody(res, (n) => {
-        entry.loaded += n;
-        entry.listeners.forEach((fn) => fn(n));
-        const pct = t.size ? Math.min(99, Math.floor((entry.loaded / t.size) * 100)) : 0;
-        if (pct !== entry.pct) { entry.pct = pct; updateTrackRow(t.id); }
-      });
-      const blob = new Blob(chunks, { type: blobType({ mimeType: t.mimeType, name: t.fileName || t.name }) });
+      // Обрив зв'язку чи блокування екрана не скасовує завантаження:
+      // чекаємо, поки застосунок знову відкритий, і докачуємо з того самого місця.
+      let fails = 0;
+      for (;;) {
+        const inner = new AbortController();
+        const relay = () => inner.abort();
+        outer.addEventListener('abort', relay);
+        let last = Date.now();
+        const watchdog = setInterval(() => {   // зависле з'єднання після розблокування
+          if (document.visibilityState === 'visible' && Date.now() - last > 15000) inner.abort();
+        }, 2000);
+        try {
+          const res = await openTrackStream(t, inner.signal, part.loaded);
+          if (part.loaded > 0 && res.status !== 206) { // сервер віддав файл з початку
+            part.chunks = []; part.loaded = 0; entry.loaded = 0;
+          }
+          await readBody(res, (value) => {
+            last = Date.now(); fails = 0;
+            part.chunks.push(value); part.loaded += value.byteLength; entry.loaded = part.loaded;
+            entry.listeners.forEach((fn) => fn(value.byteLength));
+            const pct = t.size ? Math.min(99, Math.floor((part.loaded / t.size) * 100)) : 0;
+            if (pct !== entry.pct) { entry.pct = pct; updateTrackRow(t.id); }
+          });
+          break;
+        } catch (e) {
+          if (outer.aborted) { const a = new Error('aborted'); a.name = 'AbortError'; throw a; }
+          const retryable = e.name === 'AbortError' || e.name === 'TypeError' || e.retryable;
+          if (!retryable || ++fails > 8) throw e;
+          await waitUntilActive();
+          await sleep(Math.min(800 * fails, 5000));
+          if (outer.aborted) { const a = new Error('aborted'); a.name = 'AbortError'; throw a; }
+        } finally {
+          clearInterval(watchdog);
+          outer.removeEventListener('abort', relay);
+        }
+      }
+      const blob = new Blob(part.chunks, { type: blobType({ mimeType: t.mimeType, name: t.fileName || t.name }) });
+      if (t.size && blob.size !== t.size) { partials.delete(t.id); throw new Error('Файл завантажився не повністю. Спробуй ще раз.'); }
       if (t.size && blob.size !== t.size) throw new Error('Файл завантажився не повністю. Спробуй ще раз.');
       try { await blobPut('audio', t.id, blob); } catch (e) {
         if (e && e.name === 'QuotaExceededError') throw new Error('На телефоні не вистачає місця.');
@@ -286,9 +359,12 @@ function ensureDownloaded(t, onBytes) {
       }
       state.files[t.id] = t.modifiedTime;
       await kvSet('files', state.files);
+      ok = true;
       probeDuration(blob).then((d) => saveDuration(t.id, d)).then(() => updateTrackRow(t.id));
     } finally {
+      if (ok || (outer.aborted && !entry.keep)) partials.delete(t.id);
       downloads.delete(t.id);
+      syncWakeLock();
       updateTrackRow(t.id);
       renderCounts();
     }
@@ -296,7 +372,9 @@ function ensureDownloaded(t, onBytes) {
   updateTrackRow(t.id);
   return entry.promise;
 }
-function cancelDownload(id) { const e = downloads.get(id); if (e) e.ctrl.abort(); }
+// Скасувати (недокачане відкидається) / призупинити (недокачане зберігається)
+function cancelDownload(id) { const e = downloads.get(id); if (e) { e.keep = false; e.ctrl.abort(); } }
+function pauseDownload(id) { const e = downloads.get(id); if (e) { e.keep = true; e.ctrl.abort(); } }
 
 function preflight() {
   if (!apiKey()) { toast('Не вставлено API-ключ у config.js', 'err'); return false; }
@@ -343,13 +421,12 @@ async function imageUrl(im) {
   return p;
 }
 
-// Яке зображення показувати в плеєрі для кожної теми (за назвою файлу на диску)
-const THEME_IMAGE = { gold: '1', amber: '4', jade: '2', moon: '3', amethyst: '5' };
-function artFor(t) {
+// У плеєрі завжди одне зображення: орнамент без дракона (файл «1» на диску)
+const PLAYER_IMAGE = '1';
+function artFor() {
   const imgs = allImages();
   if (!imgs.length) return null;
-  const want = THEME_IMAGE[currentTheme()];
-  return imgs.find((im) => im.name === want) || imgs[hash(t.id) % imgs.length];
+  return imgs.find((im) => im.name === PLAYER_IMAGE) || imgs[0];
 }
 async function paintArt(el, t, folderIdx, withImage = true) {
   el.style.setProperty('--h', String([24, 168, 335, 200, 45][folderIdx % 5]));
@@ -412,37 +489,42 @@ async function sync() {
 }
 
 async function downloadAll() {
-  if (state.bulk) { // зупинити
-    state.bulk.stop = true;
-    for (const id of downloads.keys()) cancelDownload(id);
+  const b = state.bulk;
+  if (b && b.running) { // призупинити
+    b.paused = true;
+    for (const id of downloads.keys()) pauseDownload(id);
+    renderCounts();
     return;
   }
   if (!preflight()) return;
   const todo = allTracks().filter((t) => !isFresh(t));
-  if (!todo.length) { toast('Усі треки вже на телефоні', 'ok'); return; }
-  state.bulk = { stop: false, done: 0, total: todo.length };
+  if (!todo.length) { state.bulk = null; renderCounts(); toast('Усі треки вже на телефоні', 'ok'); return; }
+  if (b && b.paused) { b.paused = false; b.total = b.done + todo.length; }  // продовжити
+  else state.bulk = { paused: false, running: false, done: 0, total: todo.length };
+  const bulk = state.bulk;
+  bulk.running = true;
   setSyncing(state.syncing);
+  syncWakeLock();
   renderCounts();
-  let wakeLock = null;
-  try { wakeLock = await navigator.wakeLock.request('screen'); } catch (_) { /* ignore */ }
   let failed = 0, lastErr = null;
   for (const t of todo) {
-    if (state.bulk.stop) break;
+    if (bulk.paused) break;
     try { await ensureDownloaded(t); }
     catch (e) {
-      if (e.name === 'AbortError') break;
+      if (e.name === 'AbortError') { if (bulk.paused) break; continue; }
       failed++; lastErr = e;
       if (/місця/.test(e.message || '')) break;
     }
-    state.bulk.done++;
+    if (bulk.paused) break;
+    bulk.done++;
     renderCounts();
   }
-  const stopped = state.bulk.stop;
-  state.bulk = null;
+  bulk.running = false;
+  if (!bulk.paused) state.bulk = null;
   setSyncing(state.syncing);
-  if (wakeLock) wakeLock.release().catch(() => {});
+  syncWakeLock();
   renderCounts();
-  if (stopped) toast('Завантаження зупинено');
+  if (bulk.paused) toast('Завантаження на паузі');
   else if (failed) toast(`Не вдалося завантажити ${failed} ${tracksWord(failed)}. ${lastErr ? lastErr.message : ''}`, 'err', 4500);
   else toast('Усі треки на телефоні ✓ Можна вмикати авіарежим', 'ok', 3500);
 }
@@ -457,6 +539,8 @@ async function clearDownloads() {
   });
   if (!ok) return;
   stopPlayback();
+  state.bulk = null;
+  partials.clear();
   await blobClear('audio');
   state.files = {};
   await kvSet('files', state.files);
@@ -646,10 +730,11 @@ async function renderSettings() {
   $('dlSize').textContent = all.length ? `${fmtBytes(got)} з ${fmtBytes(total)}` : '';
   $('dlMeter').style.width = total ? `${Math.round((got / total) * 100)}%` : '0%';
   const b = state.bulk;
-  $('dlAllLabel').textContent = b ? `Зупинити · ${b.done} з ${b.total}` : 'Завантажити все';
-  $('dlAllBtn').querySelector('use').setAttribute('href', b ? '#i-stop' : '#i-cloud');
+  $('dlAllLabel').textContent = !b ? 'Завантажити все'
+    : b.paused ? `Продовжити · ${b.done} з ${b.total}` : `Пауза · ${b.done} з ${b.total}`;
+  $('dlAllBtn').querySelector('use').setAttribute('href', !b ? '#i-cloud' : b.paused ? '#i-play' : '#i-pause');
   $('dlAllBtn').disabled = !all.length;
-  $('clearBtn').disabled = !have.length || !!b;
+  $('clearBtn').disabled = !have.length || !!(b && b.running);
   if (document.activeElement !== $('folderInput')) {
     $('folderInput').value = state.folderId ? `https://drive.google.com/drive/folders/${state.folderId}` : '';
   }
@@ -798,8 +883,8 @@ function updatePositionState() {
 }
 function setupMediaSession(t, folderName) {
   if (!('mediaSession' in navigator)) return;
-  // iOS бере колір Dynamic Island з обкладинки, тому вона — у кольорі теми
-  const art = new URL(`icons/art-${currentTheme()}.png`, location.href).href;
+  // iOS бере колір Dynamic Island з обкладинки, тому вона — у кольорі оформлення
+  const art = new URL(currentTheme() === 'neutral' ? 'icons/art-neutral.png' : 'icons/art.png', location.href).href;
   const artwork = [{ src: art, sizes: '512x512', type: 'image/png' }];
   navigator.mediaSession.metadata = new MediaMetadata({ title: displayName(t.name), artist: folderName, album: 'Медитація', artwork });
   const set = (a, h) => { try { navigator.mediaSession.setActionHandler(a, h); } catch (_) { /* ignore */ } };
@@ -986,28 +1071,21 @@ $('clearBtn').onclick = clearDownloads;
 $('syncBtn').onclick = sync;
 $('hintClose').onclick = () => { state.hintClosed = true; kvSet('hintClosed', true); $('installHint').hidden = true; };
 
-/* ================= Тема ================= */
-const THEME_BG = { gold: '#110d0b', amber: '#110d0b', amethyst: '#110c12', jade: '#0d100c', moon: '#0e0f12' };
-function currentTheme() { try { return localStorage.getItem('theme') || 'gold'; } catch (_) { return 'gold'; } }
+/* ================= Оформлення ================= */
+function currentTheme() { try { return localStorage.getItem('theme') === 'neutral' ? 'neutral' : 'burgundy'; } catch (_) { return 'burgundy'; } }
 function applyTheme(name) {
-  if (name === 'gold') delete document.documentElement.dataset.theme;
-  else document.documentElement.dataset.theme = name;
+  if (name === 'neutral') document.documentElement.dataset.theme = 'neutral';
+  else delete document.documentElement.dataset.theme;
   try { localStorage.setItem('theme', name); } catch (_) { /* ignore */ }
-  document.querySelector('meta[name="theme-color"]').content = THEME_BG[name] || THEME_BG.gold;
-  document.querySelectorAll('.theme').forEach((b) => b.classList.toggle('active', b.dataset.theme === name));
-  if (state.current) repaintNowArt();
-}
-function repaintNowArt() {
-  const { track: t, folderName, fi } = state.current;
-  paintArt($('miniArt'), t, fi);
-  paintArt($('playerArt'), t, fi).then(() => {
-    const img = $('playerArt').style.backgroundImage;
-    $('playerBg').style.backgroundImage = img;
-    $('player').classList.toggle('wall', !!img);
-    setupMediaSession(t, folderName);
+  document.querySelector('meta[name="theme-color"]').content = name === 'neutral' ? '#0e0e10' : '#10090b';
+  document.querySelectorAll('#themes .choice').forEach((b) => {
+    const on = b.dataset.theme === name;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', String(on));
   });
+  if (state.current) setupMediaSession(state.current.track, state.current.folderName);
 }
-document.querySelectorAll('.theme').forEach((b) => { b.onclick = () => applyTheme(b.dataset.theme); });
+document.querySelectorAll('#themes .choice').forEach((b) => { b.onclick = () => applyTheme(b.dataset.theme); });
 applyTheme(currentTheme());
 
 /* ================= Старт ================= */

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Медитація</title>
-  <meta name="theme-color" content="#140f0d">
+  <meta name="theme-color" content="#10090b">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
   <link rel="stylesheet" href="style.css">
-  <script>try { var t = localStorage.getItem('theme'); if (t && t !== 'gold') document.documentElement.dataset.theme = t; } catch (e) {}</script>
+  <script>try { if (localStorage.getItem('theme') === 'neutral') document.documentElement.dataset.theme = 'neutral'; } catch (e) {}</script>
 </head>
 <body>
   <!-- Іконки (тонкі лінії в стилі SF Symbols) -->
@@ -91,14 +91,9 @@
       <div class="large-title"><h1>Налаштування</h1></div>
 
       <h3 class="group-label">Оформлення</h3>
-      <div class="group glass">
-        <div class="themes" id="themes">
-          <button class="theme" data-theme="gold" style="--sw-bg:#1c1511;--sw-glow:#a8683a;--sw-acc:#d8b47a"><i></i>Золото</button>
-          <button class="theme" data-theme="amber" style="--sw-bg:#1c1511;--sw-glow:#c4602e;--sw-acc:#f0a35e"><i></i>Бурштин</button>
-          <button class="theme" data-theme="amethyst" style="--sw-bg:#1a1219;--sw-glow:#8a4a8a;--sw-acc:#dcb0e0"><i></i>Аметист</button>
-          <button class="theme" data-theme="jade" style="--sw-bg:#141712;--sw-glow:#4e7044;--sw-acc:#b5d3a8"><i></i>Нефрит</button>
-          <button class="theme" data-theme="moon" style="--sw-bg:#16171b;--sw-glow:#5c6684;--sw-acc:#dfe3ea"><i></i>Місяць</button>
-        </div>
+      <div class="group glass" id="themes">
+        <button class="row choice" data-theme="burgundy"><span class="sw" style="background:linear-gradient(145deg,#7a1e30,#190d10)"></span><span class="lbl">Гранатова</span><svg class="ck"><use href="#i-check"/></svg></button>
+        <button class="row choice" data-theme="neutral"><span class="sw" style="background:linear-gradient(145deg,#77777f,#0e0e10)"></span><span class="lbl">Нейтральна</span><svg class="ck"><use href="#i-check"/></svg></button>
       </div>
 
       <h3 class="group-label">Аудіо на телефоні</h3>
