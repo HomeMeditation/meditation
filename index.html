@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Медитації</title>
+  <title>Медитація</title>
   <meta name="theme-color" content="#140f0d">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Медитації">
+  <meta name="apple-mobile-web-app-title" content="Медитація">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
@@ -44,7 +44,7 @@
 
   <header class="bar" id="bar">
     <button class="glass-btn" id="menuBtn" aria-label="Меню" aria-haspopup="menu" aria-expanded="false"><svg><use href="#i-menu"/></svg></button>
-    <div class="bar-title" id="barTitle">Медитації</div>
+    <div class="bar-title" id="barTitle">Медитація</div>
     <button class="glass-btn" id="syncBtn" aria-label="Синхронізувати"><svg><use href="#i-sync"/></svg></button>
   </header>
 
@@ -58,8 +58,8 @@
 
   <main id="main">
     <!-- ============ Аудіо ============ -->
-    <section class="view" id="view-audio" data-title="Медитації">
-      <div class="large-title"><h1>Медитації</h1><p class="subtitle" id="audioSub"></p></div>
+    <section class="view" id="view-audio" data-title="Медитація">
+      <div class="large-title"><h1>Медитація</h1><p class="subtitle" id="audioSub"></p></div>
 
       <div class="card glass hint" id="installHint" hidden>
         <p>Щоб треки зберігались надійно, додай плеєр на початковий екран: <b>Поділитися</b> → <b>На початковий екран</b>.</p>
@@ -135,7 +135,7 @@
       <div class="mini-text"><div class="mini-title" id="miniTitle"></div><div class="mini-sub" id="miniSub"></div></div>
     </button>
     <button class="mini-play" id="miniPlay" aria-label="Відтворити"><svg><use href="#i-play"/></svg></button>
-    <div class="mini-progress"><div id="miniBar"></div></div>
+    <div class="mini-seek" id="miniSeek" role="slider" aria-label="Перемотка" tabindex="0"><div class="mini-progress"><div id="miniBar"></div></div></div>
   </div>
 
   <!-- Повноекранний плеєр -->
@@ -150,7 +150,7 @@
           <div class="player-title" id="playerTitle"></div>
           <div class="player-sub" id="playerSub"></div>
         </div>
-        <input class="scrub" id="seek" type="range" min="0" max="0" step="1" value="0" aria-label="Позиція">
+        <div class="scrub" id="seek" role="slider" aria-label="Перемотка" tabindex="0"><div class="scrub-track"><div class="scrub-fill" id="seekFill"></div></div></div>
         <div class="times"><span id="curTime">0:00</span><span id="remTime">−0:00</span></div>
         <div class="controls">
           <button class="ctl" id="backBtn" aria-label="Назад 15 секунд"><svg><use href="#i-back15"/></svg></button>

@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = '2.0';
+const VERSION = '2.1';
 const DRIVE = 'https://www.googleapis.com/drive/v3/files';
 const AUDIO_EXT = /\.(mp3|m4a|aac|wav|mp4|m4b|ogg|oga|opus|flac|aiff?)$/i;
 const IMAGE_EXT = /\.(jpe?g|png|webp|gif|heic|heif)$/i;
@@ -777,18 +777,18 @@ function updatePlayUi() {
 }
 
 let seeking = false;
-function updateTime() {
-  if (!state.current) return;
-  const d = audio.duration, c = audio.currentTime;
-  const p = isFinite(d) && d > 0 ? (c / d) * 100 : 0;
+function renderProgress(c) {
+  const d = isFinite(audio.duration) ? audio.duration : 0;
+  const p = d > 0 ? (c / d) * 100 : 0;
   $('miniBar').style.width = p + '%';
-  if (!seeking) {
-    $('seek').max = isFinite(d) ? Math.floor(d) : 0;
-    $('seek').value = Math.floor(c);
-    $('seek').style.setProperty('--p', p + '%');
-    $('curTime').textContent = fmtTime(c);
-    $('remTime').textContent = '−' + fmtTime((isFinite(d) ? d : 0) - c);
-  }
+  $('seekFill').style.width = p + '%';
+  $('curTime').textContent = fmtTime(c);
+  $('remTime').textContent = '−' + fmtTime(d - c);
+  for (const id of ['seek', 'miniSeek']) $(id).setAttribute('aria-valuetext', `${fmtTime(c)} з ${fmtTime(d)}`);
+}
+function updateTime() {
+  if (!state.current || seeking) return;
+  renderProgress(audio.currentTime);
 }
 function updatePositionState() {
   if (!('mediaSession' in navigator) || !navigator.mediaSession.setPositionState) return;
@@ -798,11 +798,10 @@ function updatePositionState() {
 }
 function setupMediaSession(t, folderName) {
   if (!('mediaSession' in navigator)) return;
-  const icon = new URL('icons/icon-512.png', location.href).href;
-  const im = artFor(t);
-  const artwork = [{ src: icon, sizes: '512x512', type: 'image/png' }];
-  if (im && imgUrls.get(im.id)) artwork.unshift({ src: imgUrls.get(im.id), sizes: '1290x2796', type: 'image/jpeg' });
-  navigator.mediaSession.metadata = new MediaMetadata({ title: displayName(t.name), artist: folderName, album: 'Медитації', artwork });
+  // iOS бере колір Dynamic Island з обкладинки, тому вона — у кольорі теми
+  const art = new URL(`icons/art-${currentTheme()}.png`, location.href).href;
+  const artwork = [{ src: art, sizes: '512x512', type: 'image/png' }];
+  navigator.mediaSession.metadata = new MediaMetadata({ title: displayName(t.name), artist: folderName, album: 'Медитація', artwork });
   const set = (a, h) => { try { navigator.mediaSession.setActionHandler(a, h); } catch (_) { /* ignore */ } };
   set('play', () => audio.play());
   set('pause', () => audio.pause());
@@ -828,14 +827,53 @@ $('playBtn').onclick = togglePlay;
 $('miniPlay').onclick = togglePlay;
 $('backBtn').onclick = () => skip(-15);
 $('fwdBtn').onclick = () => skip(15);
-$('seek').addEventListener('input', () => {
-  seeking = true;
-  const v = +$('seek').value, d = +$('seek').max || 1;
-  $('seek').style.setProperty('--p', (v / d) * 100 + '%');
-  $('curTime').textContent = fmtTime(v);
-  $('remTime').textContent = '−' + fmtTime(d - v);
+/* Перемотка смужкою. Позиція змінюється лише при русі пальця вбік (відносно місця дотику),
+   тому випадковий дотик до смужки трек не перескакує. */
+function makeScrubber(el, { onStart, onMove, onEnd } = {}) {
+  let x0 = 0, t0 = 0, t = 0, moved = false, active = false;
+  el.addEventListener('pointerdown', (e) => {
+    if (!state.current || !isFinite(audio.duration)) return;
+    e.stopPropagation();
+    try { el.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
+    x0 = e.clientX; t0 = t = audio.currentTime; moved = false; active = true;
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (!active) return;
+    const dx = e.clientX - x0;
+    if (!moved) {
+      if (Math.abs(dx) < 8) return;
+      moved = true; seeking = true; el.classList.add('active');
+      if (onStart) onStart();
+    }
+    const d = audio.duration;
+    t = Math.max(0, Math.min(d - 0.5, t0 + (dx / el.clientWidth) * d));
+    renderProgress(t);
+    if (onMove) onMove(t);
+  });
+  const finish = (commit) => {
+    if (!active) return;
+    active = false;
+    if (moved) {
+      if (commit) { audio.currentTime = t; updatePositionState(); }
+      el.classList.remove('active');
+      seeking = false;
+      renderProgress(audio.currentTime);
+      if (onEnd) onEnd();
+    }
+  };
+  el.addEventListener('pointerup', () => finish(true));
+  el.addEventListener('pointercancel', () => finish(false));
+  el.addEventListener('click', (e) => e.stopPropagation());
+  el.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft') { skip(-15); e.preventDefault(); }
+    if (e.key === 'ArrowRight') { skip(15); e.preventDefault(); }
+  });
+}
+makeScrubber($('seek'));
+makeScrubber($('miniSeek'), {
+  onMove: (t) => { $('miniSub').textContent = `${fmtTime(t)} / ${fmtTime(audio.duration)}`; },
+  onEnd: () => { if (state.current) $('miniSub').textContent = state.current.folderName; },
 });
-$('seek').addEventListener('change', () => { audio.currentTime = +$('seek').value; seeking = false; });
 
 /* Повноекранний плеєр: відкриття, згортання жестом униз */
 function openPlayer() { $('player').classList.add('open'); $('player').setAttribute('aria-hidden', 'false'); }
@@ -863,7 +901,7 @@ try { const r = localStorage.getItem('repeat'); setRepeat(r === null ? true : r 
   const p = $('player');
   let y0 = null, dy = 0, t0 = 0;
   p.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('input, button')) return;
+    if (e.target.closest('input, button, .scrub')) return;
     y0 = e.clientY; dy = 0; t0 = Date.now();
     p.classList.add('dragging');
   });
