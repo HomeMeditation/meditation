@@ -101,6 +101,14 @@
 - ⚠️ Якщо видалити іконку плеєра з початкового екрана, разом з нею видаляться й
   завантажені треки. Тоді просто додай плеєр знову й завантаж потрібні треки.
 
+## Проксі на Cloudflare
+
+Google не віддає файли Drive напряму веб-сторінкам, тому аудіо йде через невеликий проксі
+`https://meditation-proxy.lavrykpl.workers.dev` (безкоштовний Cloudflare Worker, код у
+`worker/drive-proxy.js`). Він віддає лише публічні файли Google Drive і лише сайту
+`homemeditation.github.io`. Змінити код можна в панелі Cloudflare: Workers & Pages →
+meditation-proxy → Edit code.
+
 ## Якщо щось не працює
 
 | Повідомлення | Що зробити |

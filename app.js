@@ -150,10 +150,36 @@ async function buildLibrary(rootId) {
   return { folders, syncedAt: Date.now() };
 }
 
-async function downloadTrack(track, onBytes) {
-  const url = `${DRIVE}/${encodeURIComponent(track.id)}?alt=media&supportsAllDrives=true&key=${encodeURIComponent(apiKey())}`;
-  const res = await fetch(url);
+// Відкриває потік файлу. Google не віддає файли Drive напряму веб-сторінкам,
+// тому основний шлях — через наш проксі на Cloudflare (PROXY_URL у config.js), запасний — Drive API.
+function proxyUrl() {
+  return ((window.APP_CONFIG && window.APP_CONFIG.PROXY_URL) || '').replace(/\/+$/, '');
+}
+async function openTrackStream(track) {
+  const id = encodeURIComponent(track.id);
+  const proxy = proxyUrl();
+  if (proxy) {
+    try {
+      const res = await fetch(`${proxy}/?id=${id}`);
+      const ct = res.headers.get('content-type') || '';
+      if (res.ok && !/text\/html|application\/json/i.test(ct)) return res;
+      console.warn('Проксі не віддав файл', res.status, ct);
+    } catch (e) {
+      console.warn('Проксі недоступний', e);
+    }
+  }
+  let res;
+  try {
+    res = await fetch(`${DRIVE}/${id}?alt=media&supportsAllDrives=true&key=${encodeURIComponent(apiKey())}`);
+  } catch (e) {
+    throw new Error('Google тимчасово не віддає файл (можливо, забагато завантажень з цієї мережі). Спробуй пізніше або через мобільний інтернет.');
+  }
   if (!res.ok) throw await driveError(res);
+  return res;
+}
+
+async function downloadTrack(track, onBytes) {
+  const res = await openTrackStream(track);
   const type = blobType({ mimeType: track.mimeType, name: track.fileName || track.name });
   if (!res.body || !res.body.getReader) {
     const b = await res.blob();
@@ -168,7 +194,11 @@ async function downloadTrack(track, onBytes) {
     chunks.push(value);
     onBytes(value.byteLength);
   }
-  return new Blob(chunks, { type });
+  const blob = new Blob(chunks, { type });
+  if (track.size && blob.size !== track.size) {
+    throw new Error(`Файл завантажився не повністю (${fmtMB(blob.size)} з ${fmtMB(track.size)}). Спробуй ще раз.`);
+  }
+  return blob;
 }
 
 /* ================= Синхронізація ================= */
