@@ -37,7 +37,10 @@
     </section>
 
     <section id="syncCard" class="card" hidden>
-      <button id="syncBtn" class="btn primary wide">Синхронізувати</button>
+      <div class="sync-row">
+        <button id="syncBtn" class="btn primary">Завантажити все</button>
+        <button id="refreshBtn" class="btn">Оновити список</button>
+      </div>
       <div id="progress" class="progress" hidden><div id="progressBar"></div></div>
       <p id="syncStatus" class="status muted"></p>
     </section>
@@ -83,7 +86,7 @@
     <p class="label">Збережено на телефоні</p>
     <p id="storageInfo" class="muted">—</p>
     <button id="clearBtn" class="btn danger">Видалити всі завантажені треки</button>
-    <p class="muted small">Версія 1.0</p>
+    <p class="muted small">Версія 1.1</p>
   </dialog>
 
   <script src="config.js"></script>

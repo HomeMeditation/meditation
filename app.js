@@ -186,76 +186,158 @@ async function requestWakeLock() {
   try { return await navigator.wakeLock.request('screen'); } catch (_) { return null; }
 }
 
-async function sync() {
-  if (state.syncing) return;
-  if (!apiKey()) { setStatus('Не вставлено API-ключ у файл config.js (див. інструкцію).', 'err'); return; }
-  if (!state.folderId) { openSettings(); return; }
-  if (!navigator.onLine) { setStatus('Немає інтернету. Вимкни авіарежим для синхронізації.', 'err'); return; }
+function preflight() {
+  if (!apiKey()) { setStatus('Не вставлено API-ключ у файл config.js (див. інструкцію).', 'err'); return false; }
+  if (!state.folderId) { openSettings(); return false; }
+  if (!navigator.onLine) { setStatus('Немає інтернету. Вимкни авіарежим, щоб завантажити.', 'err'); return false; }
+  return true;
+}
 
+const allTracks = () => (state.library ? state.library.folders.flatMap((f) => f.tracks) : []);
+const isDownloaded = (t) => !!state.files[t.id];
+const isFresh = (t) => state.files[t.id] === t.modifiedTime;
+
+function summaryStatus() {
+  const all = allTracks();
+  if (!all.length) return;
+  const have = all.filter(isDownloaded).length;
+  const n = all.length, w = (n % 10 === 1 && n % 100 !== 11) ? 'трек' : ([2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100)) ? 'треки' : 'треків';
+  if (have === n) setStatus(`Усі ${n} ${w} на телефоні ✓ Можна вмикати авіарежим.`, 'ok');
+  else setStatus(`На телефоні ${have} з ${all.length} треків. Натисни ↓ біля треку або «Завантажити все».`);
+}
+
+// Отримати лише список треків з Drive (без завантаження аудіо)
+async function refreshLibrary() {
+  const lib = await buildLibrary(state.folderId);
+  const all = lib.folders.flatMap((f) => f.tracks);
+  if (!all.length) throw new Error('У папці не знайдено аудіофайлів.');
+  state.library = lib;
+  await kvSet('library', lib);
+  if (state.tab >= lib.folders.length) state.tab = 0;
+
+  // Прибрати з телефону треки, яких більше немає на Drive
+  const keep = new Set(all.map((t) => t.id));
+  for (const id of Object.keys(state.files)) {
+    if (!keep.has(id) && !(state.current && state.current.track.id === id)) {
+      await audioDelete(id);
+      delete state.files[id];
+    }
+  }
+  await kvSet('files', state.files);
+  render();
+  return all;
+}
+
+async function updateList() {
+  if (state.syncing || !preflight()) return;
   state.syncing = true;
-  $('syncBtn').disabled = true;
-  $('syncBtn').textContent = 'Синхронізація…';
+  setButtons(true);
+  try {
+    setStatus('Отримую список треків…');
+    await refreshLibrary();
+    summaryStatus();
+  } catch (e) {
+    console.error(e);
+    setStatus(e.message || String(e), 'err');
+  } finally {
+    state.syncing = false;
+    setButtons(false);
+  }
+}
+
+// Завантаження одного треку. Повторний виклик для того ж треку чекає вже запущене завантаження.
+const downloads = new Map(); // id -> { promise, loaded, pct, listeners }
+function ensureDownloaded(t, onBytes) {
+  if (isFresh(t)) return Promise.resolve();
+  let entry = downloads.get(t.id);
+  if (entry) {
+    if (onBytes) entry.listeners.push(onBytes);
+    return entry.promise;
+  }
+  entry = { loaded: 0, pct: 0, listeners: onBytes ? [onBytes] : [] };
+  downloads.set(t.id, entry);
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (_) { /* ignore */ }
+  entry.promise = (async () => {
+    try {
+      const blob = await downloadTrack(t, (n) => {
+        entry.loaded += n;
+        entry.listeners.forEach((fn) => fn(n));
+        const pct = t.size ? Math.min(99, Math.floor((entry.loaded / t.size) * 100)) : 0;
+        if (pct !== entry.pct) { entry.pct = pct; updateTrackRow(t.id); }
+      });
+      await audioPut(t.id, blob);
+      state.files[t.id] = t.modifiedTime;
+      await kvSet('files', state.files);
+    } catch (e) {
+      if (e && e.name === 'QuotaExceededError') throw new Error('На телефоні не вистачає місця.');
+      throw e;
+    } finally {
+      downloads.delete(t.id);
+      updateTrackRow(t.id);
+    }
+  })();
+  updateTrackRow(t.id);
+  return entry.promise;
+}
+
+async function downloadOne(t) {
+  if (!preflight()) return;
+  try {
+    await ensureDownloaded(t);
+    if (!state.syncing) summaryStatus();
+  } catch (e) {
+    console.error(e);
+    setStatus(`Не вдалося завантажити «${t.name}». ${e.message || e}`, 'err');
+  }
+}
+
+function setButtons(busy) {
+  $('syncBtn').disabled = busy;
+  $('refreshBtn').disabled = busy;
+}
+
+// «Завантажити все» — тільки вручну
+async function sync() {
+  if (state.syncing || !preflight()) return;
+  state.syncing = true;
+  setButtons(true);
+  $('syncBtn').textContent = 'Завантаження…';
   const lock = await requestWakeLock();
-  try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (_) { /* ignore */ }
 
   let failed = 0;
   let lastError = null;
   try {
     setStatus('Отримую список треків…');
     setProgress(0);
-    const lib = await buildLibrary(state.folderId);
-    const all = lib.folders.flatMap((f) => f.tracks);
-    if (!all.length) throw new Error('У папці не знайдено аудіофайлів.');
-
-    state.library = lib;
-    await kvSet('library', lib);
-    if (state.tab >= lib.folders.length) state.tab = 0;
-    render();
-
-    const todo = all.filter((t) => state.files[t.id] !== t.modifiedTime);
+    const all = await refreshLibrary();
+    const todo = all.filter((t) => !isFresh(t));
     const totalBytes = todo.reduce((s, t) => s + t.size, 0) || 1;
     let doneBytes = 0;
 
     for (let i = 0; i < todo.length; i++) {
       const t = todo[i];
-      const label = `Завантажую ${i + 1} з ${todo.length}: ${t.name}`;
-      setStatus(label);
+      setStatus(`Завантажую ${i + 1} з ${todo.length}: ${t.name}`);
       let fileBytes = 0;
       try {
-        const blob = await downloadTrack(t, (n) => {
+        await ensureDownloaded(t, (n) => {
           fileBytes += n;
           setProgress(Math.min(1, (doneBytes + fileBytes) / totalBytes));
         });
-        await audioPut(t.id, blob);
-        state.files[t.id] = t.modifiedTime;
-        await kvSet('files', state.files);
-        updateTrackRow(t.id);
       } catch (e) {
         failed++;
         lastError = e;
         console.error('Помилка завантаження', t.name, e);
-        if (e && e.name === 'QuotaExceededError') {
-          throw new Error('На телефоні не вистачає місця для всіх треків.');
-        }
+        if (/місця/.test(e.message || '')) throw e;
       }
       doneBytes += t.size;
+      setProgress(Math.min(1, doneBytes / totalBytes));
     }
-
-    // Прибрати треки, яких більше немає на Drive
-    const keep = new Set(all.map((t) => t.id));
-    for (const id of Object.keys(state.files)) {
-      if (!keep.has(id) && !(state.current && state.current.track.id === id)) {
-        await audioDelete(id);
-        delete state.files[id];
-      }
-    }
-    await kvSet('files', state.files);
 
     setProgress(null);
     if (failed) {
       setStatus(`Не вдалося завантажити ${failed} трек(и). Спробуй ще раз.\n${lastError ? lastError.message : ''}`, 'err');
     } else {
-      setStatus(`Готово ✓ Усі ${all.length} треків на телефоні. Можна вмикати авіарежим.`, 'ok');
+      summaryStatus();
     }
   } catch (e) {
     console.error(e);
@@ -263,10 +345,9 @@ async function sync() {
     setStatus(e.message || String(e), 'err');
   } finally {
     state.syncing = false;
-    $('syncBtn').disabled = false;
-    $('syncBtn').textContent = 'Синхронізувати';
+    setButtons(false);
+    $('syncBtn').textContent = 'Завантажити все';
     if (lock) lock.release().catch(() => {});
-    render();
   }
 }
 
@@ -286,7 +367,7 @@ function render() {
   if (!lib || !lib.folders.length) {
     tabs.hidden = true;
     empty.hidden = false;
-    empty.textContent = 'Натисни «Синхронізувати», щоб завантажити медитації на телефон.';
+    empty.textContent = 'Натисни «Оновити список», щоб побачити медитації з Google Drive.';
     return;
   }
   empty.hidden = true;
@@ -304,25 +385,53 @@ function render() {
   for (const t of folder.tracks) list.appendChild(trackRow(t, folder.name));
 }
 
+const ICON_DL = '<svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M11 4h2v9.17l3.59-3.58L18 11l-6 6-6-6 1.41-1.41L11 13.17zM5 19h14v2H5z"/></svg>';
+const ICON_OK = '<svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>';
+
 function trackRow(t, folderName) {
   const li = document.createElement('li');
   li.className = 'track';
   li.dataset.id = t.id;
   li.innerHTML = `
     <div class="dot"><svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M8 5v14l11-7z"/></svg></div>
-    <div class="info"><div class="name"></div><div class="meta"></div></div>`;
+    <div class="info"><div class="name"></div><div class="meta"></div></div>
+    <button class="dl" type="button"></button>`;
   li.querySelector('.name').textContent = t.name;
   li.onclick = () => playTrack(t, folderName);
+  li.querySelector('.dl').onclick = (e) => {
+    e.stopPropagation();
+    if (!isFresh(t) && !downloads.has(t.id)) downloadOne(t);
+  };
   paintRow(li, t);
   return li;
 }
 
 function paintRow(li, t) {
-  const have = !!state.files[t.id];
+  const have = isDownloaded(t);
+  const dl = downloads.get(t.id);
   const playing = state.current && state.current.track.id === t.id;
-  li.classList.toggle('missing', !have);
+  li.classList.toggle('missing', !have && !dl);
   li.classList.toggle('playing', !!playing);
-  li.querySelector('.meta').textContent = (t.size ? fmtMB(t.size) : '') + (have ? '' : ' · не завантажено');
+  let meta = t.size ? fmtMB(t.size) : '';
+  if (dl) meta += ` · завантаження ${dl.pct}%`;
+  else if (!have) meta += ' · не завантажено';
+  else if (!isFresh(t)) meta += ' · є новіша версія';
+  li.querySelector('.meta').textContent = meta;
+
+  const btn = li.querySelector('.dl');
+  btn.className = 'dl';
+  if (dl) {
+    btn.classList.add('busy');
+    btn.innerHTML = `<span class="ring" style="--p:${dl.pct}"></span>`;
+    btn.setAttribute('aria-label', `Завантаження ${dl.pct}%`);
+  } else if (isFresh(t)) {
+    btn.classList.add('done');
+    btn.innerHTML = ICON_OK;
+    btn.setAttribute('aria-label', 'Завантажено');
+  } else {
+    btn.innerHTML = ICON_DL;
+    btn.setAttribute('aria-label', 'Завантажити');
+  }
 }
 
 function updateTrackRow(id) {
@@ -335,12 +444,48 @@ function updateTrackRow(id) {
 /* ================= Плеєр ================= */
 const audio = $('audio');
 
+// Коротка тиша: айфон дозволяє запускати звук лише після дотику, тож «розблоковуємо»
+// аудіо одразу при натисканні, а справжній трек вмикаємо, коли він завантажиться.
+function silentWav() {
+  const n = 800, b = new Uint8Array(44 + n * 2), v = new DataView(b.buffer);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) b[o + i] = s.charCodeAt(i); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 8000, true); v.setUint32(28, 16000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  w(36, 'data'); v.setUint32(40, n * 2, true);
+  return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+}
+let audioUnlocked = false;
+function unlockAudio() {
+  if (audioUnlocked || (audio.src && !audio.paused)) return;
+  audioUnlocked = true;
+  if (audio.src) return; // елемент уже грав після дотику
+  audio.src = silentWav();
+  audio.play().then(() => audio.pause()).catch(() => {});
+}
+
+let pendingPlay = null;
 async function playTrack(t, folderName) {
   if (state.current && state.current.track.id === t.id) { togglePlay(); return; }
+  if (!isDownloaded(t)) {
+    if (!preflight()) return;
+    unlockAudio(); // має виконатися одразу, у момент дотику
+    pendingPlay = t.id;
+    setStatus(`Завантажую «${t.name}»… Трек увімкнеться автоматично.`);
+    try {
+      await ensureDownloaded(t);
+    } catch (e) {
+      console.error(e);
+      setStatus(`Не вдалося завантажити «${t.name}». ${e.message || e}`, 'err');
+      return;
+    }
+    if (pendingPlay !== t.id) return; // за цей час обрали інший трек
+    if (!state.syncing) summaryStatus();
+  }
+  pendingPlay = t.id;
   const blob = await audioGet(t.id);
   if (!blob) {
-    setStatus(`«${t.name}» ще не завантажено. Натисни «Синхронізувати» (потрібен інтернет).`, 'err');
-    $('syncCard').scrollIntoView({ behavior: 'smooth' });
+    setStatus(`«${t.name}» не знайдено на телефоні. Спробуй завантажити ще раз.`, 'err');
     return;
   }
   if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
@@ -353,7 +498,12 @@ async function playTrack(t, folderName) {
   document.body.classList.add('has-player');
   setupMediaSession(t, folderName);
   document.querySelectorAll('.track').forEach((li) => li.classList.toggle('playing', li.dataset.id === t.id));
-  try { await audio.play(); } catch (e) { console.warn(e); }
+  try {
+    await audio.play();
+  } catch (e) {
+    console.warn(e);
+    updatePlayUi(); // якщо айфон не дав запустити автоматично — достатньо натиснути ▶
+  }
 }
 
 function togglePlay() {
@@ -466,17 +616,17 @@ function openSettings() {
 
 $('settingsBtn').onclick = openSettings;
 $('setupSave').onclick = async () => {
-  if (await saveFolder($('setupInput'), $('setupError'))) sync();
+  if (await saveFolder($('setupInput'), $('setupError'))) updateList();
 };
 $('folderSave').onclick = async () => {
   const changed = await saveFolder($('folderInput'), $('folderError'));
   if ($('folderError').hidden) {
     $('settings').close();
-    if (changed) sync();
+    if (changed) updateList();
   }
 };
 $('clearBtn').onclick = async () => {
-  if (!confirm('Видалити всі завантажені треки з телефону? Їх можна буде завантажити знову через «Синхронізувати».')) return;
+  if (!confirm('Видалити всі завантажені треки з телефону? Їх можна буде завантажити знову.')) return;
   audio.pause();
   audio.removeAttribute('src');
   audio.load();
@@ -487,10 +637,11 @@ $('clearBtn').onclick = async () => {
   state.files = {};
   await kvSet('files', state.files);
   updateStorageInfo();
-  setStatus('');
   render();
+  summaryStatus();
 };
 $('syncBtn').onclick = sync;
+$('refreshBtn').onclick = updateList;
 
 /* ================= Старт ================= */
 (async function init() {
@@ -507,6 +658,7 @@ $('syncBtn').onclick = sync;
     console.error(e);
   }
   render();
+  summaryStatus();
   if (!apiKey()) setStatus('Не вставлено API-ключ у файл config.js (див. інструкцію).', 'err');
 
   if ('serviceWorker' in navigator) {
