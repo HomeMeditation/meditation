@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Медитації</title>
-  <meta name="theme-color" content="#14151d">
+  <meta name="theme-color" content="#140f0d">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -13,81 +13,180 @@
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
   <link rel="stylesheet" href="style.css">
+  <script>try { var t = localStorage.getItem('theme'); if (t && t !== 'gold') document.documentElement.dataset.theme = t; } catch (e) {}</script>
 </head>
 <body>
-  <header class="top">
-    <h1>Медитації</h1>
-    <button id="settingsBtn" class="icon-btn" aria-label="Налаштування">
-      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7zm7.43-2.53c.04-.32.07-.64.07-.97s-.03-.66-.07-1l2.11-1.63a.5.5 0 0 0 .12-.64l-2-3.46a.5.5 0 0 0-.61-.22l-2.49 1a7.3 7.3 0 0 0-1.69-.98l-.38-2.65A.49.49 0 0 0 14 2h-4a.49.49 0 0 0-.49.42l-.38 2.65c-.61.25-1.17.58-1.69.98l-2.49-1a.5.5 0 0 0-.61.22l-2 3.46a.49.49 0 0 0 .12.64L4.57 11c-.04.34-.07.67-.07 1s.03.65.07.97l-2.11 1.66a.49.49 0 0 0-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1.01c.52.4 1.08.74 1.69.99l.38 2.65c.03.24.24.42.49.42h4c.25 0 .46-.18.49-.42l.38-2.65c.61-.25 1.17-.59 1.69-.99l2.49 1.01c.22.08.49 0 .61-.22l2-3.46a.5.5 0 0 0-.12-.64l-2.11-1.66z"/></svg>
-    </button>
+  <!-- Іконки (тонкі лінії в стилі SF Symbols) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+      <symbol id="i-sync" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.6 10.2A7.6 7.6 0 0 1 18.4 7.4"/><path d="M18.9 3.6v4.1h-4.1"/><path d="M19.4 13.8A7.6 7.6 0 0 1 5.6 16.6"/><path d="M5.1 20.4v-4.1h4.1"/></g></symbol>
+      <symbol id="i-note" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17.5V6.2l10-2.2v11.3"/><circle cx="6.6" cy="17.6" r="2.4"/><circle cx="16.6" cy="15.4" r="2.4"/></g></symbol>
+      <symbol id="i-photo" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="3.2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 16.8l4.6-4 3.2 2.6 3.4-3.6 4.6 4.6"/></g></symbol>
+      <symbol id="i-sliders" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 7.5h9M18 7.5h2M4 16.5h2M11 16.5h9"/><circle cx="15.5" cy="7.5" r="2.3"/><circle cx="8.5" cy="16.5" r="2.3"/></g></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M5.5 12.5l4.2 4.2L18.5 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-down" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.6v8.2M8.6 12.6 12 16l3.4-3.4"/></g></symbol>
+      <symbol id="i-done" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="currentColor" opacity=".2"/><path d="M8.2 12.3l2.6 2.6 5-5.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.6v12.8a1.1 1.1 0 0 0 1.7.94l10.2-6.4a1.1 1.1 0 0 0 0-1.88L9.7 4.66A1.1 1.1 0 0 0 8 5.6z" fill="currentColor"/></symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24"><g fill="currentColor"><rect x="6.5" y="5" width="3.8" height="14" rx="1.2"/><rect x="13.7" y="5" width="3.8" height="14" rx="1.2"/></g></symbol>
+      <symbol id="i-back15" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.2a8 8 0 1 1-7.6 5.5"/><path d="M12 1.6 9.2 4.2 12 6.8"/></g><text x="12" y="15.6" text-anchor="middle" font-size="6.6" font-weight="600" fill="currentColor" font-family="-apple-system,BlinkMacSystemFont,sans-serif">15</text></symbol>
+      <symbol id="i-fwd15" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.2a8 8 0 1 0 7.6 5.5"/><path d="M12 1.6l2.8 2.6L12 6.8"/></g><text x="12" y="15.6" text-anchor="middle" font-size="6.6" font-weight="600" fill="currentColor" font-family="-apple-system,BlinkMacSystemFont,sans-serif">15</text></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+      <symbol id="i-share" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11M8.4 7 12 3.5 15.6 7"/><path d="M8 10.5H7a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-1"/></g></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.9 11.4a2 2 0 0 0 2 1.8h5.2a2 2 0 0 0 2-1.8L17.5 7"/><path d="M10.2 11v5.2M13.8 11v5.2"/></g></symbol>
+      <symbol id="i-cloud" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18.5a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.5 1.6A3.8 3.8 0 0 1 17.2 18.5"/><path d="M12 11.5v8M9 16.8l3 3 3-3"/></g></symbol>
+      <symbol id="i-repeat" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3.5l3 3-3 3"/><path d="M4 11.5v-1a4 4 0 0 1 4-4h12"/><path d="M7 20.5l-3-3 3-3"/><path d="M20 12.5v1a4 4 0 0 1-4 4H4"/></g></symbol>
+      <symbol id="i-stop" viewBox="0 0 24 24"><rect x="9" y="9" width="6" height="6" rx="1.2" fill="currentColor"/></symbol>
+    </defs>
+  </svg>
+
+  <div class="bg" aria-hidden="true"></div>
+
+  <header class="bar" id="bar">
+    <button class="glass-btn" id="menuBtn" aria-label="Меню" aria-haspopup="menu" aria-expanded="false"><svg><use href="#i-menu"/></svg></button>
+    <div class="bar-title" id="barTitle">Медитації</div>
+    <button class="glass-btn" id="syncBtn" aria-label="Синхронізувати"><svg><use href="#i-sync"/></svg></button>
   </header>
 
+  <div class="scrim" id="menuScrim" hidden></div>
+  <nav class="menu" id="menu" role="menu" aria-label="Розділи">
+    <button class="menu-item" role="menuitemradio" data-view="audio"><svg class="mi-check"><use href="#i-check"/></svg><span>Аудіо</span><svg class="mi-icon"><use href="#i-note"/></svg></button>
+    <button class="menu-item" role="menuitemradio" data-view="images"><svg class="mi-check"><use href="#i-check"/></svg><span>Зображення</span><svg class="mi-icon"><use href="#i-photo"/></svg></button>
+    <div class="menu-sep"></div>
+    <button class="menu-item" role="menuitemradio" data-view="settings"><svg class="mi-check"><use href="#i-check"/></svg><span>Налаштування</span><svg class="mi-icon"><use href="#i-sliders"/></svg></button>
+  </nav>
+
   <main id="main">
-    <div id="installHint" class="card hint" hidden>
-      Щоб треки зберігались надійно, додай плеєр на початковий екран:
-      <b>Поділитися</b> → <b>На початковий екран</b>, і далі відкривай його з іконки.
-    </div>
+    <!-- ============ Аудіо ============ -->
+    <section class="view" id="view-audio" data-title="Медитації">
+      <div class="large-title"><h1>Медитації</h1><p class="subtitle" id="audioSub"></p></div>
 
-    <section id="setupCard" class="card" hidden>
-      <h2>Підключення папки</h2>
-      <p class="muted">Встав посилання на папку Google Drive з медитаціями (доступ «Усі, хто має посилання»).</p>
-      <input id="setupInput" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://drive.google.com/drive/folders/…">
-      <button id="setupSave" class="btn primary">Зберегти</button>
-      <p id="setupError" class="error" hidden></p>
-    </section>
-
-    <section id="syncCard" class="card" hidden>
-      <div class="sync-row">
-        <button id="syncBtn" class="btn primary">Завантажити все</button>
-        <button id="refreshBtn" class="btn">Оновити список</button>
+      <div class="card glass hint" id="installHint" hidden>
+        <p>Щоб треки зберігались надійно, додай плеєр на початковий екран: <b>Поділитися</b> → <b>На початковий екран</b>.</p>
+        <button class="hint-x" id="hintClose" aria-label="Сховати"><svg><use href="#i-x"/></svg></button>
       </div>
-      <div id="progress" class="progress" hidden><div id="progressBar"></div></div>
-      <p id="syncStatus" class="status muted"></p>
+
+      <div class="card glass setup" id="setup" hidden>
+        <div class="setup-icon"><svg><use href="#i-cloud"/></svg></div>
+        <h2>Підключи папку</h2>
+        <p>Встав посилання на папку Google Drive з медитаціями (доступ «Усі, хто має посилання»).</p>
+        <input class="field" id="setupInput" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://drive.google.com/drive/folders/…">
+        <button class="btn-primary" id="setupSave">Підключити</button>
+      </div>
+
+      <div class="segmented" id="seg" role="tablist" hidden><div class="seg-thumb"></div></div>
+      <ul class="list glass" id="trackList"></ul>
+      <p class="empty" id="audioEmpty" hidden></p>
     </section>
 
-    <nav id="tabs" class="tabs" hidden></nav>
-    <ul id="trackList" class="tracks"></ul>
-    <p id="emptyMsg" class="muted center" hidden></p>
+    <!-- ============ Зображення ============ -->
+    <section class="view" id="view-images" data-title="Зображення" hidden>
+      <div class="large-title"><h1>Зображення</h1><p class="subtitle" id="imgSub"></p></div>
+      <div id="gallery"></div>
+      <p class="empty" id="imgEmpty" hidden></p>
+    </section>
+
+    <!-- ============ Налаштування ============ -->
+    <section class="view" id="view-settings" data-title="Налаштування" hidden>
+      <div class="large-title"><h1>Налаштування</h1></div>
+
+      <h3 class="group-label">Оформлення</h3>
+      <div class="group glass">
+        <div class="themes" id="themes">
+          <button class="theme" data-theme="gold" style="--sw-bg:#1c1511;--sw-glow:#a8683a;--sw-acc:#d8b47a"><i></i>Золото</button>
+          <button class="theme" data-theme="amber" style="--sw-bg:#1c1511;--sw-glow:#c4602e;--sw-acc:#f0a35e"><i></i>Бурштин</button>
+          <button class="theme" data-theme="amethyst" style="--sw-bg:#1a1219;--sw-glow:#8a4a8a;--sw-acc:#dcb0e0"><i></i>Аметист</button>
+          <button class="theme" data-theme="jade" style="--sw-bg:#141712;--sw-glow:#4e7044;--sw-acc:#b5d3a8"><i></i>Нефрит</button>
+          <button class="theme" data-theme="moon" style="--sw-bg:#16171b;--sw-glow:#5c6684;--sw-acc:#dfe3ea"><i></i>Місяць</button>
+        </div>
+      </div>
+
+      <h3 class="group-label">Аудіо на телефоні</h3>
+      <div class="group glass">
+        <div class="row stat">
+          <div class="stat-line"><span id="dlCount">—</span><span class="muted" id="dlSize"></span></div>
+          <div class="meter"><div class="meter-fill" id="dlMeter"></div></div>
+        </div>
+        <button class="row action accent" id="dlAllBtn"><svg><use href="#i-cloud"/></svg><span id="dlAllLabel">Завантажити все</span></button>
+        <button class="row action danger" id="clearBtn"><svg><use href="#i-trash"/></svg><span>Видалити завантажене</span></button>
+      </div>
+      <p class="group-foot">Завантажені треки грають без інтернету. Окремий трек можна завантажити стрілочкою в списку.</p>
+
+      <h3 class="group-label">Google Drive</h3>
+      <div class="group glass">
+        <div class="row"><input class="field bare" id="folderInput" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Посилання на папку"></div>
+        <button class="row action accent" id="folderSave"><span>Зберегти посилання</span></button>
+      </div>
+      <p class="group-foot">Кнопка синхронізації вгорі праворуч оновлює список треків і зображень.</p>
+
+      <h3 class="group-label">Пам'ять</h3>
+      <div class="group glass">
+        <div class="row kv"><span>Зайнято на телефоні</span><span class="muted" id="storeUsed">—</span></div>
+        <div class="row kv"><span>Захист від очищення</span><span class="muted" id="storePersist">—</span></div>
+        <div class="row kv"><span>Версія</span><span class="muted" id="appVersion">—</span></div>
+      </div>
+    </section>
   </main>
 
-  <footer id="player" class="player" hidden>
-    <div class="now">
-      <div id="nowTitle" class="now-title"></div>
-      <div id="nowFolder" class="now-folder muted"></div>
-    </div>
-    <input id="seek" type="range" min="0" max="0" step="1" value="0" aria-label="Позиція">
-    <div class="times muted"><span id="curTime">0:00</span><span id="durTime">0:00</span></div>
-    <div class="controls">
-      <button id="backBtn" class="icon-btn big" aria-label="Назад 15 секунд">
-        <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="currentColor" d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/><text x="12" y="16.2" font-size="6.5" text-anchor="middle" fill="currentColor" font-family="-apple-system,sans-serif" font-weight="700">15</text></svg>
-      </button>
-      <button id="playBtn" class="play-btn" aria-label="Відтворити">
-        <svg id="playIcon" viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><path fill="currentColor" d="M8 5v14l11-7z"/></svg>
-        <svg id="pauseIcon" viewBox="0 0 24 24" width="34" height="34" aria-hidden="true" style="display:none"><path fill="currentColor" d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
-      </button>
-      <button id="fwdBtn" class="icon-btn big" aria-label="Вперед 15 секунд">
-        <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="currentColor" d="M12 5V1l5 5-5 5V7a6 6 0 1 0 6 6h2a8 8 0 1 1-8-8z"/><text x="12" y="16.2" font-size="6.5" text-anchor="middle" fill="currentColor" font-family="-apple-system,sans-serif" font-weight="700">15</text></svg>
-      </button>
-    </div>
-    <audio id="audio" preload="auto" playsinline></audio>
-  </footer>
+  <!-- Міні-плеєр -->
+  <div class="mini glass" id="mini" hidden>
+    <button class="mini-main" id="miniOpen" aria-label="Відкрити плеєр">
+      <div class="art art-sm" id="miniArt"></div>
+      <div class="mini-text"><div class="mini-title" id="miniTitle"></div><div class="mini-sub" id="miniSub"></div></div>
+    </button>
+    <button class="mini-play" id="miniPlay" aria-label="Відтворити"><svg><use href="#i-play"/></svg></button>
+    <div class="mini-progress"><div id="miniBar"></div></div>
+  </div>
 
-  <dialog id="settings" class="sheet">
-    <form method="dialog" class="sheet-head">
-      <h2>Налаштування</h2>
-      <button class="icon-btn" aria-label="Закрити">✕</button>
-    </form>
-    <label class="label" for="folderInput">Посилання на папку Google Drive</label>
-    <input id="folderInput" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false">
-    <button id="folderSave" class="btn">Зберегти посилання</button>
-    <p id="folderError" class="error" hidden></p>
+  <!-- Повноекранний плеєр -->
+  <div class="player" id="player" aria-hidden="true">
+    <div class="player-bg" id="playerBg"></div>
+    <div class="player-inner" id="playerSheet">
+      <button class="grabber" id="playerGrab" aria-label="Згорнути"><span></span></button>
+      <button class="glass-btn player-x" id="playerClose" aria-label="Закрити плеєр"><svg><use href="#i-x"/></svg></button>
+      <div class="player-art art" id="playerArt"></div>
+      <div class="player-panel glass">
+        <div class="player-meta">
+          <div class="player-title" id="playerTitle"></div>
+          <div class="player-sub" id="playerSub"></div>
+        </div>
+        <input class="scrub" id="seek" type="range" min="0" max="0" step="1" value="0" aria-label="Позиція">
+        <div class="times"><span id="curTime">0:00</span><span id="remTime">−0:00</span></div>
+        <div class="controls">
+          <button class="ctl" id="backBtn" aria-label="Назад 15 секунд"><svg><use href="#i-back15"/></svg></button>
+          <button class="ctl ctl-play" id="playBtn" aria-label="Відтворити"><svg><use href="#i-play"/></svg></button>
+          <button class="ctl" id="fwdBtn" aria-label="Вперед 15 секунд"><svg><use href="#i-fwd15"/></svg></button>
+        </div>
+        <div class="options">
+          <button class="opt" id="repeatBtn" aria-pressed="false"><svg><use href="#i-repeat"/></svg><span>Повтор</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
 
-    <div class="sep"></div>
-    <p class="label">Збережено на телефоні</p>
-    <p id="storageInfo" class="muted">—</p>
-    <button id="clearBtn" class="btn danger">Видалити всі завантажені треки</button>
-    <p class="muted small">Версія 1.2</p>
-  </dialog>
+  <!-- Перегляд зображень -->
+  <div class="viewer" id="viewer" hidden>
+    <div class="viewer-track" id="viewerTrack"></div>
+    <div class="viewer-top">
+      <button class="glass-btn" id="viewerShare" aria-label="Поділитися або зберегти"><svg><use href="#i-share"/></svg></button>
+      <div class="viewer-count" id="viewerCount"></div>
+      <button class="glass-btn" id="viewerClose" aria-label="Закрити"><svg><use href="#i-x"/></svg></button>
+    </div>
+  </div>
+
+  <!-- Підтвердження (action sheet) -->
+  <div class="scrim dim" id="sheetScrim" hidden></div>
+  <div class="action-sheet" id="actionSheet" hidden>
+    <div class="as-group glass-strong">
+      <div class="as-msg"><b id="asTitle"></b><span id="asText"></span></div>
+      <button class="as-btn danger" id="asOk"></button>
+    </div>
+    <button class="as-btn as-cancel glass-strong" id="asCancel">Скасувати</button>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <audio id="audio" preload="auto" playsinline></audio>
 
   <script src="config.js"></script>
   <script src="app.js"></script>

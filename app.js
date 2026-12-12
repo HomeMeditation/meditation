@@ -1,15 +1,15 @@
 'use strict';
 
-/* ================= Налаштування ================= */
+const VERSION = '2.0';
 const DRIVE = 'https://www.googleapis.com/drive/v3/files';
 const AUDIO_EXT = /\.(mp3|m4a|aac|wav|mp4|m4b|ogg|oga|opus|flac|aiff?)$/i;
+const IMAGE_EXT = /\.(jpe?g|png|webp|gif|heic|heif)$/i;
 const FOLDER_MIME = 'application/vnd.google-apps.folder';
+const IMG_SIZE = 'w1290'; // ширина екрана iPhone Pro Max
 
-function apiKey() {
-  const k = (window.APP_CONFIG && window.APP_CONFIG.API_KEY) || '';
-  return /ВСТАВ/.test(k) ? '' : k.trim();
-}
-
+const cfg = () => window.APP_CONFIG || {};
+function apiKey() { const k = cfg().API_KEY || ''; return /ВСТАВ/.test(k) ? '' : k.trim(); }
+const proxyUrl = () => (cfg().PROXY_URL || '').replace(/\/+$/, '');
 const $ = (id) => document.getElementById(id);
 
 /* ================= IndexedDB ================= */
@@ -17,10 +17,10 @@ let dbPromise;
 function db() {
   if (!dbPromise) {
     dbPromise = new Promise((resolve, reject) => {
-      const req = indexedDB.open('meditation-player', 1);
+      const req = indexedDB.open('meditation-player', 2);
       req.onupgradeneeded = () => {
-        req.result.createObjectStore('audio');
-        req.result.createObjectStore('kv');
+        const d = req.result;
+        for (const s of ['audio', 'kv', 'images']) if (!d.objectStoreNames.contains(s)) d.createObjectStore(s);
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
@@ -39,39 +39,58 @@ async function idb(store, mode, fn) {
 }
 const kvGet = (k) => idb('kv', 'readonly', (s) => s.get(k));
 const kvSet = (k, v) => idb('kv', 'readwrite', (s) => s.put(v, k));
-const audioGet = (id) => idb('audio', 'readonly', (s) => s.get(id));
-const audioPut = (id, blob) => idb('audio', 'readwrite', (s) => s.put(blob, id));
-const audioDelete = (id) => idb('audio', 'readwrite', (s) => s.delete(id));
-const audioClear = () => idb('audio', 'readwrite', (s) => s.clear());
+const blobGet = (store, id) => idb(store, 'readonly', (s) => s.get(id));
+const blobPut = (store, id, b) => idb(store, 'readwrite', (s) => s.put(b, id));
+const blobDel = (store, id) => idb(store, 'readwrite', (s) => s.delete(id));
+const blobClear = (store) => idb(store, 'readwrite', (s) => s.clear());
 
 /* ================= Стан ================= */
 const state = {
   folderId: null,
-  library: null,      // { folders: [{ name, tracks: [{id,name,size,modifiedTime,mimeType}] }], syncedAt }
-  files: {},          // id -> modifiedTime завантаженої версії
+  library: null,     // { folders: [{name, tracks}], imageGroups: [{name, images}], syncedAt }
+  files: {},         // id аудіо -> modifiedTime завантаженої версії
+  imgFiles: {},      // id зображення -> modifiedTime
+  durations: {},     // id аудіо -> секунди
   tab: 0,
-  current: null,      // { track, folderName }
+  view: 'audio',
+  current: null,     // { track, folderName }
   objectUrl: null,
   syncing: false,
+  bulk: null,        // { stop, done, total }
 };
 
 /* ================= Утиліти ================= */
 function parseFolderId(text) {
   const s = (text || '').trim();
-  let m = s.match(/\/folders\/([\w-]{10,})/) || s.match(/[?&]id=([\w-]{10,})/);
+  const m = s.match(/\/folders\/([\w-]{10,})/) || s.match(/[?&]id=([\w-]{10,})/);
   if (m) return m[1];
-  if (/^[\w-]{10,}$/.test(s)) return s;
-  return null;
+  return /^[\w-]{10,}$/.test(s) ? s : null;
 }
 const byName = (a, b) => a.name.localeCompare(b.name, 'uk', { numeric: true, sensitivity: 'base' });
-const cleanName = (n) => n.replace(/\.[^.]+$/, '').replace(/_/g, ' ');
+const cleanName = (n) => n.replace(/\.[^.]+$/, '').replace(/_/g, ' ').trim();
+const num = (n, d = 1) => n.toLocaleString('uk-UA', { maximumFractionDigits: d });
+function fmtBytes(b) {
+  if (b >= 1073741824) return num(b / 1073741824) + ' ГБ';
+  return num(b / 1048576, b >= 104857600 ? 0 : 1) + ' МБ';
+}
 function fmtTime(sec) {
   if (!isFinite(sec) || sec < 0) sec = 0;
   sec = Math.floor(sec);
   const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
   return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0');
 }
-const fmtMB = (b) => (b / 1048576).toFixed(b > 104857600 ? 0 : 1) + ' МБ';
+function fmtDur(sec) {
+  const m = Math.round(sec / 60);
+  if (m < 60) return `${Math.max(1, m)} хв`;
+  return `${Math.floor(m / 60)} год ${m % 60 ? (m % 60) + ' хв' : ''}`.trim();
+}
+function plural(n, one, few, many) {
+  const a = n % 10, b = n % 100;
+  if (a === 1 && b !== 11) return one;
+  if (a >= 2 && a <= 4 && (b < 12 || b > 14)) return few;
+  return many;
+}
+const tracksWord = (n) => plural(n, 'трек', 'треки', 'треків');
 function blobType(file) {
   const t = file.mimeType || '';
   if (/x-m4a|m4a|aac|mp4/.test(t) || /\.(m4a|m4b|mp4|aac)$/i.test(file.name)) return 'audio/mp4';
@@ -79,17 +98,49 @@ function blobType(file) {
   return t.startsWith('audio/') ? t : 'audio/mpeg';
 }
 const isAudio = (f) => (f.mimeType || '').startsWith('audio/') || AUDIO_EXT.test(f.name);
+const isImage = (f) => (f.mimeType || '').startsWith('image/') || IMAGE_EXT.test(f.name);
+function hash(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); }
+const displayName = (name) => name.replace(/^\s*\d{1,3}[\s.)_-]+(?=\S)/, '');
+function trackNum(name) { const m = name.match(/^\s*(\d{1,3})\b/); return m ? m[1] : (name.trim()[0] || '♪').toUpperCase(); }
+
+/* ================= Тост і підтвердження ================= */
+let toastTimer;
+function toast(text, kind = '', ms = 2600) {
+  const el = $('toast');
+  el.textContent = text;
+  el.className = 'toast show ' + kind;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = 'toast ' + kind; }, ms);
+}
+
+function confirmSheet({ title, text, ok }) {
+  return new Promise((resolve) => {
+    $('asTitle').textContent = title;
+    $('asText').textContent = text;
+    $('asOk').textContent = ok;
+    $('actionSheet').hidden = false;
+    $('sheetScrim').hidden = false;
+    const done = (v) => {
+      $('actionSheet').hidden = true;
+      $('sheetScrim').hidden = true;
+      $('asOk').onclick = $('asCancel').onclick = $('sheetScrim').onclick = null;
+      resolve(v);
+    };
+    $('asOk').onclick = () => done(true);
+    $('asCancel').onclick = () => done(false);
+    $('sheetScrim').onclick = () => done(false);
+  });
+}
 
 /* ================= Google Drive ================= */
 async function driveError(res) {
   let msg = '';
   try { msg = (await res.json()).error.message || ''; } catch (_) { /* ignore */ }
-  if (res.status === 404) return new Error('Папку або файл не знайдено. Перевір посилання і що доступ до папки — «Усі, хто має посилання».');
+  if (res.status === 404) return new Error('Папку не знайдено. Перевір посилання і доступ «Усі, хто має посилання».');
   if (res.status === 400 && /API key/i.test(msg)) return new Error('Неправильний API-ключ у config.js.');
-  if (res.status === 403 && /referer|referrer/i.test(msg)) return new Error('API-ключ не дозволяє цей сайт. Перевір обмеження ключа в Google Cloud (крок 2 інструкції).');
-  if (res.status === 403 && /not been used|disabled/i.test(msg)) return new Error('У Google Cloud не ввімкнено Google Drive API.');
-  if (res.status === 403) return new Error('Немає доступу (403). ' + msg);
-  return new Error(`Помилка Google Drive (${res.status}). ${msg}`);
+  if (res.status === 403 && /referer|referrer/i.test(msg)) return new Error('API-ключ не дозволяє цей сайт.');
+  if (res.status === 403) return new Error('Немає доступу до Google Drive (403).');
+  return new Error(`Помилка Google Drive (${res.status}).`);
 }
 
 async function listChildren(folderId) {
@@ -98,14 +149,12 @@ async function listChildren(folderId) {
   do {
     const p = new URLSearchParams({
       q: `'${folderId}' in parents and trashed = false`,
-      fields: 'nextPageToken, files(id, name, mimeType, size, modifiedTime)',
-      pageSize: '1000',
-      supportsAllDrives: 'true',
-      includeItemsFromAllDrives: 'true',
-      key: apiKey(),
+      fields: 'nextPageToken, files(id, name, mimeType, size, modifiedTime, imageMediaMetadata(width, height))',
+      pageSize: '1000', supportsAllDrives: 'true', includeItemsFromAllDrives: 'true', key: apiKey(),
     });
     if (pageToken) p.set('pageToken', pageToken);
-    const res = await fetch(`${DRIVE}?${p}`);
+    let res;
+    try { res = await fetch(`${DRIVE}?${p}`); } catch (e) { throw new Error('Немає з\'єднання з Google Drive.'); }
     if (!res.ok) throw await driveError(res);
     const j = await res.json();
     out.push(...(j.files || []));
@@ -114,78 +163,75 @@ async function listChildren(folderId) {
   return out;
 }
 
-// Збирає всі аудіо з папки рекурсивно (вкладені папки дають префікс у назві)
-async function collectAudio(folderId, prefix = '') {
+const toTrack = (it, prefix = '') => ({
+  id: it.id, name: prefix + cleanName(it.name), fileName: it.name,
+  size: Number(it.size) || 0, modifiedTime: it.modifiedTime, mimeType: it.mimeType,
+});
+const toImage = (it) => ({
+  id: it.id, name: cleanName(it.name), size: Number(it.size) || 0, modifiedTime: it.modifiedTime,
+  w: (it.imageMediaMetadata || {}).width || 0, h: (it.imageMediaMetadata || {}).height || 0,
+});
+
+async function collectMedia(folderId, prefix = '') {
   const items = (await listChildren(folderId)).sort(byName);
-  const tracks = [];
+  const audio = [], images = [];
   for (const it of items) {
     if (it.mimeType === FOLDER_MIME) {
-      tracks.push(...await collectAudio(it.id, prefix + it.name + ' / '));
-    } else if (isAudio(it)) {
-      tracks.push({
-        id: it.id, name: prefix + cleanName(it.name), fileName: it.name,
-        size: Number(it.size) || 0, modifiedTime: it.modifiedTime, mimeType: it.mimeType,
-      });
-    }
+      const sub = await collectMedia(it.id, prefix + it.name + ' / ');
+      audio.push(...sub.audio); images.push(...sub.images);
+    } else if (isAudio(it)) audio.push(toTrack(it, prefix));
+    else if (isImage(it)) images.push(toImage(it));
   }
-  return tracks;
+  return { audio, images };
 }
 
 async function buildLibrary(rootId) {
   const items = (await listChildren(rootId)).sort(byName);
-  const folders = [];
-  const loose = [];
+  const folders = [], imageGroups = [], looseA = [], looseI = [];
   for (const it of items) {
     if (it.mimeType === FOLDER_MIME) {
-      const tracks = await collectAudio(it.id);
-      if (tracks.length) folders.push({ name: it.name, tracks });
-    } else if (isAudio(it)) {
-      loose.push({
-        id: it.id, name: cleanName(it.name), fileName: it.name,
-        size: Number(it.size) || 0, modifiedTime: it.modifiedTime, mimeType: it.mimeType,
-      });
-    }
+      const { audio, images } = await collectMedia(it.id);
+      if (audio.length) folders.push({ name: it.name, tracks: audio });
+      if (images.length) imageGroups.push({ name: it.name, images });
+    } else if (isAudio(it)) looseA.push(toTrack(it));
+    else if (isImage(it)) looseI.push(toImage(it));
   }
-  if (loose.length) folders.push({ name: folders.length ? 'Інше' : 'Усі треки', tracks: loose });
-  return { folders, syncedAt: Date.now() };
+  if (looseA.length) folders.push({ name: folders.length ? 'Інше' : 'Усі треки', tracks: looseA });
+  if (looseI.length) imageGroups.push({ name: 'Інше', images: looseI });
+  return { folders, imageGroups, syncedAt: Date.now() };
 }
 
-// Відкриває потік файлу. Google не віддає файли Drive напряму веб-сторінкам,
-// тому основний шлях — через наш проксі на Cloudflare (PROXY_URL у config.js), запасний — Drive API.
-function proxyUrl() {
-  return ((window.APP_CONFIG && window.APP_CONFIG.PROXY_URL) || '').replace(/\/+$/, '');
-}
-async function openTrackStream(track) {
+const allTracks = () => (state.library ? state.library.folders.flatMap((f) => f.tracks) : []);
+const allImages = () => (state.library ? (state.library.imageGroups || []).flatMap((g) => g.images) : []);
+const isDownloaded = (t) => !!state.files[t.id];
+const isFresh = (t) => state.files[t.id] === t.modifiedTime;
+
+/* ================= Завантаження аудіо ================= */
+async function openTrackStream(track, signal) {
   const id = encodeURIComponent(track.id);
   const proxy = proxyUrl();
   if (proxy) {
     try {
-      const res = await fetch(`${proxy}/?id=${id}`);
+      const res = await fetch(`${proxy}/?id=${id}`, { signal });
       const ct = res.headers.get('content-type') || '';
       if (res.ok && !/text\/html|application\/json/i.test(ct)) return res;
-      console.warn('Проксі не віддав файл', res.status, ct);
     } catch (e) {
-      console.warn('Проксі недоступний', e);
+      if (e.name === 'AbortError') throw e;
     }
   }
   let res;
   try {
-    res = await fetch(`${DRIVE}/${id}?alt=media&supportsAllDrives=true&key=${encodeURIComponent(apiKey())}`);
+    res = await fetch(`${DRIVE}/${id}?alt=media&supportsAllDrives=true&key=${encodeURIComponent(apiKey())}`, { signal });
   } catch (e) {
-    throw new Error('Google тимчасово не віддає файл (можливо, забагато завантажень з цієї мережі). Спробуй пізніше або через мобільний інтернет.');
+    if (e.name === 'AbortError') throw e;
+    throw new Error('Google тимчасово не віддає файл. Спробуй пізніше.');
   }
   if (!res.ok) throw await driveError(res);
   return res;
 }
 
-async function downloadTrack(track, onBytes) {
-  const res = await openTrackStream(track);
-  const type = blobType({ mimeType: track.mimeType, name: track.fileName || track.name });
-  if (!res.body || !res.body.getReader) {
-    const b = await res.blob();
-    onBytes(b.size);
-    return new Blob([b], { type });
-  }
+async function readBody(res, onBytes) {
+  if (!res.body || !res.body.getReader) { const b = await res.blob(); onBytes(b.size); return [b]; }
   const reader = res.body.getReader();
   const chunks = [];
   for (;;) {
@@ -194,244 +240,324 @@ async function downloadTrack(track, onBytes) {
     chunks.push(value);
     onBytes(value.byteLength);
   }
-  const blob = new Blob(chunks, { type });
-  if (track.size && blob.size !== track.size) {
-    throw new Error(`Файл завантажився не повністю (${fmtMB(blob.size)} з ${fmtMB(track.size)}). Спробуй ще раз.`);
-  }
-  return blob;
+  return chunks;
 }
 
-/* ================= Синхронізація ================= */
-function setStatus(text, kind = '') {
-  const el = $('syncStatus');
-  el.textContent = text;
-  el.className = 'status ' + (kind || 'muted');
+function probeDuration(blob) {
+  return new Promise((resolve) => {
+    const a = new Audio();
+    const url = URL.createObjectURL(blob);
+    const end = (v) => { URL.revokeObjectURL(url); a.removeAttribute('src'); resolve(v); };
+    a.preload = 'metadata';
+    a.onloadedmetadata = () => end(isFinite(a.duration) ? a.duration : null);
+    a.onerror = () => end(null);
+    setTimeout(() => end(null), 10000);
+    a.src = url;
+  });
 }
-function setProgress(frac) {
-  $('progress').hidden = frac == null;
-  $('progressBar').style.width = Math.round((frac || 0) * 100) + '%';
-}
-
-async function requestWakeLock() {
-  try { return await navigator.wakeLock.request('screen'); } catch (_) { return null; }
-}
-
-function preflight() {
-  if (!apiKey()) { setStatus('Не вставлено API-ключ у файл config.js (див. інструкцію).', 'err'); return false; }
-  if (!state.folderId) { openSettings(); return false; }
-  if (!navigator.onLine) { setStatus('Немає інтернету. Вимкни авіарежим, щоб завантажити.', 'err'); return false; }
-  return true;
+async function saveDuration(id, sec) {
+  if (!sec || state.durations[id] === sec) return;
+  state.durations[id] = sec;
+  await kvSet('durations', state.durations);
 }
 
-const allTracks = () => (state.library ? state.library.folders.flatMap((f) => f.tracks) : []);
-const isDownloaded = (t) => !!state.files[t.id];
-const isFresh = (t) => state.files[t.id] === t.modifiedTime;
-
-function summaryStatus() {
-  const all = allTracks();
-  if (!all.length) return;
-  const have = all.filter(isDownloaded).length;
-  const n = all.length, w = (n % 10 === 1 && n % 100 !== 11) ? 'трек' : ([2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100)) ? 'треки' : 'треків';
-  if (have === n) setStatus(`Усі ${n} ${w} на телефоні ✓ Можна вмикати авіарежим.`, 'ok');
-  else setStatus(`На телефоні ${have} з ${all.length} треків. Натисни ↓ біля треку або «Завантажити все».`);
-}
-
-// Отримати лише список треків з Drive (без завантаження аудіо)
-async function refreshLibrary() {
-  const lib = await buildLibrary(state.folderId);
-  const all = lib.folders.flatMap((f) => f.tracks);
-  if (!all.length) throw new Error('У папці не знайдено аудіофайлів.');
-  state.library = lib;
-  await kvSet('library', lib);
-  if (state.tab >= lib.folders.length) state.tab = 0;
-
-  // Прибрати з телефону треки, яких більше немає на Drive
-  const keep = new Set(all.map((t) => t.id));
-  for (const id of Object.keys(state.files)) {
-    if (!keep.has(id) && !(state.current && state.current.track.id === id)) {
-      await audioDelete(id);
-      delete state.files[id];
-    }
-  }
-  await kvSet('files', state.files);
-  render();
-  return all;
-}
-
-async function updateList() {
-  if (state.syncing || !preflight()) return;
-  state.syncing = true;
-  setButtons(true);
-  try {
-    setStatus('Отримую список треків…');
-    await refreshLibrary();
-    summaryStatus();
-  } catch (e) {
-    console.error(e);
-    setStatus(e.message || String(e), 'err');
-  } finally {
-    state.syncing = false;
-    setButtons(false);
-  }
-}
-
-// Завантаження одного треку. Повторний виклик для того ж треку чекає вже запущене завантаження.
-const downloads = new Map(); // id -> { promise, loaded, pct, listeners }
+const downloads = new Map(); // id -> { ctrl, loaded, pct, listeners, promise }
 function ensureDownloaded(t, onBytes) {
   if (isFresh(t)) return Promise.resolve();
   let entry = downloads.get(t.id);
-  if (entry) {
-    if (onBytes) entry.listeners.push(onBytes);
-    return entry.promise;
-  }
-  entry = { loaded: 0, pct: 0, listeners: onBytes ? [onBytes] : [] };
+  if (entry) { if (onBytes) entry.listeners.push(onBytes); return entry.promise; }
+  entry = { ctrl: new AbortController(), loaded: 0, pct: 0, listeners: onBytes ? [onBytes] : [] };
   downloads.set(t.id, entry);
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (_) { /* ignore */ }
   entry.promise = (async () => {
     try {
-      const blob = await downloadTrack(t, (n) => {
+      const res = await openTrackStream(t, entry.ctrl.signal);
+      const chunks = await readBody(res, (n) => {
         entry.loaded += n;
         entry.listeners.forEach((fn) => fn(n));
         const pct = t.size ? Math.min(99, Math.floor((entry.loaded / t.size) * 100)) : 0;
         if (pct !== entry.pct) { entry.pct = pct; updateTrackRow(t.id); }
       });
-      await audioPut(t.id, blob);
+      const blob = new Blob(chunks, { type: blobType({ mimeType: t.mimeType, name: t.fileName || t.name }) });
+      if (t.size && blob.size !== t.size) throw new Error('Файл завантажився не повністю. Спробуй ще раз.');
+      try { await blobPut('audio', t.id, blob); } catch (e) {
+        if (e && e.name === 'QuotaExceededError') throw new Error('На телефоні не вистачає місця.');
+        throw e;
+      }
       state.files[t.id] = t.modifiedTime;
       await kvSet('files', state.files);
-    } catch (e) {
-      if (e && e.name === 'QuotaExceededError') throw new Error('На телефоні не вистачає місця.');
-      throw e;
+      probeDuration(blob).then((d) => saveDuration(t.id, d)).then(() => updateTrackRow(t.id));
     } finally {
       downloads.delete(t.id);
       updateTrackRow(t.id);
+      renderCounts();
     }
   })();
   updateTrackRow(t.id);
   return entry.promise;
 }
+function cancelDownload(id) { const e = downloads.get(id); if (e) e.ctrl.abort(); }
+
+function preflight() {
+  if (!apiKey()) { toast('Не вставлено API-ключ у config.js', 'err'); return false; }
+  if (!state.folderId) { setView('settings'); return false; }
+  if (!navigator.onLine) { toast('Немає інтернету', 'err'); return false; }
+  return true;
+}
 
 async function downloadOne(t) {
   if (!preflight()) return;
-  try {
-    await ensureDownloaded(t);
-    if (!state.syncing) summaryStatus();
-  } catch (e) {
-    console.error(e);
-    setStatus(`Не вдалося завантажити «${t.name}». ${e.message || e}`, 'err');
+  try { await ensureDownloaded(t); }
+  catch (e) { if (e.name !== 'AbortError') toast(`«${t.name}»: ${e.message || e}`, 'err', 4000); }
+}
+
+/* ================= Зображення ================= */
+const imgUrls = new Map(); // id -> objectURL
+const imgLoads = new Map();
+const isImgFresh = (im) => state.imgFiles[im.id] === im.modifiedTime;
+
+async function imageUrl(im) {
+  if (imgUrls.has(im.id) && isImgFresh(im)) return imgUrls.get(im.id);
+  if (imgLoads.has(im.id)) return imgLoads.get(im.id);
+  const p = (async () => {
+    let blob = isImgFresh(im) ? await blobGet('images', im.id) : null;
+    if (!blob) {
+      if (!navigator.onLine || !proxyUrl()) {
+        blob = await blobGet('images', im.id); // стара версія краще, ніж нічого
+        if (!blob) return null;
+      } else {
+        const res = await fetch(`${proxyUrl()}/?id=${encodeURIComponent(im.id)}&thumb=${IMG_SIZE}`);
+        if (!res.ok) throw new Error('Не вдалося завантажити зображення');
+        blob = await res.blob();
+        await blobPut('images', im.id, blob);
+        state.imgFiles[im.id] = im.modifiedTime;
+        await kvSet('imgFiles', state.imgFiles);
+      }
+    }
+    if (imgUrls.has(im.id)) URL.revokeObjectURL(imgUrls.get(im.id));
+    const url = URL.createObjectURL(blob);
+    imgUrls.set(im.id, url);
+    return url;
+  })().finally(() => imgLoads.delete(im.id));
+  imgLoads.set(im.id, p);
+  return p;
+}
+
+// Яке зображення показувати в плеєрі для кожної теми (за назвою файлу на диску)
+const THEME_IMAGE = { gold: '1', amber: '4', jade: '2', moon: '3', amethyst: '5' };
+function artFor(t) {
+  const imgs = allImages();
+  if (!imgs.length) return null;
+  const want = THEME_IMAGE[currentTheme()];
+  return imgs.find((im) => im.name === want) || imgs[hash(t.id) % imgs.length];
+}
+async function paintArt(el, t, folderIdx, withImage = true) {
+  el.style.setProperty('--h', String([24, 168, 335, 200, 45][folderIdx % 5]));
+  if (!el.querySelector('.num')) {
+    const n = document.createElement('span'); n.className = 'num'; el.appendChild(n);
   }
+  el.querySelector('.num').textContent = trackNum(t.name);
+  const im = withImage ? artFor(t) : null;
+  if (!im) { el.classList.remove('has-img'); el.style.backgroundImage = ''; return; }
+  try {
+    const url = await imageUrl(im);
+    if (url) { el.style.backgroundImage = `url("${url}")`; el.classList.add('has-img'); }
+  } catch (_) { /* залишаємо градієнт */ }
 }
 
-function setButtons(busy) {
-  $('syncBtn').disabled = busy;
-  $('refreshBtn').disabled = busy;
+/* ================= Синхронізація ================= */
+function setSyncing(on) {
+  state.syncing = on;
+  $('syncBtn').classList.toggle('spinning', on || !!state.bulk);
 }
 
-// «Завантажити все» — тільки вручну
+async function refreshLibrary() {
+  const lib = await buildLibrary(state.folderId);
+  if (!lib.folders.length && !lib.imageGroups.length) throw new Error('У папці не знайдено аудіо чи зображень.');
+  state.library = lib;
+  await kvSet('library', lib);
+  if (state.tab >= lib.folders.length) state.tab = 0;
+
+  const keepA = new Set(lib.folders.flatMap((f) => f.tracks).map((t) => t.id));
+  for (const id of Object.keys(state.files)) {
+    if (!keepA.has(id) && !(state.current && state.current.track.id === id)) {
+      await blobDel('audio', id); delete state.files[id];
+    }
+  }
+  await kvSet('files', state.files);
+  const keepI = new Set(allImages().map((i) => i.id));
+  for (const id of Object.keys(state.imgFiles)) {
+    if (!keepI.has(id)) { await blobDel('images', id); delete state.imgFiles[id]; }
+  }
+  await kvSet('imgFiles', state.imgFiles);
+}
+
 async function sync() {
   if (state.syncing || !preflight()) return;
-  state.syncing = true;
-  setButtons(true);
-  $('syncBtn').textContent = 'Завантаження…';
-  const lock = await requestWakeLock();
-
-  let failed = 0;
-  let lastError = null;
+  setSyncing(true);
   try {
-    setStatus('Отримую список треків…');
-    setProgress(0);
-    const all = await refreshLibrary();
-    const todo = all.filter((t) => !isFresh(t));
-    const totalBytes = todo.reduce((s, t) => s + t.size, 0) || 1;
-    let doneBytes = 0;
-
-    for (let i = 0; i < todo.length; i++) {
-      const t = todo[i];
-      setStatus(`Завантажую ${i + 1} з ${todo.length}: ${t.name}`);
-      let fileBytes = 0;
-      try {
-        await ensureDownloaded(t, (n) => {
-          fileBytes += n;
-          setProgress(Math.min(1, (doneBytes + fileBytes) / totalBytes));
-        });
-      } catch (e) {
-        failed++;
-        lastError = e;
-        console.error('Помилка завантаження', t.name, e);
-        if (/місця/.test(e.message || '')) throw e;
-      }
-      doneBytes += t.size;
-      setProgress(Math.min(1, doneBytes / totalBytes));
-    }
-
-    setProgress(null);
-    if (failed) {
-      setStatus(`Не вдалося завантажити ${failed} трек(и). Спробуй ще раз.\n${lastError ? lastError.message : ''}`, 'err');
-    } else {
-      summaryStatus();
-    }
+    await refreshLibrary();
+    for (const im of allImages()) { try { await imageUrl(im); } catch (_) { /* пропускаємо */ } }
+    renderAll();
+    const t = allTracks().length, i = allImages().length;
+    const btn = $('syncBtn');
+    btn.classList.add('done'); setTimeout(() => btn.classList.remove('done'), 1200);
+    toast(`Оновлено · ${t} ${tracksWord(t)}${i ? `, ${i} ${plural(i, 'зображення', 'зображення', 'зображень')}` : ''}`, 'ok');
   } catch (e) {
     console.error(e);
-    setProgress(null);
-    setStatus(e.message || String(e), 'err');
+    toast(e.message || String(e), 'err', 4000);
   } finally {
-    state.syncing = false;
-    setButtons(false);
-    $('syncBtn').textContent = 'Завантажити все';
-    if (lock) lock.release().catch(() => {});
+    setSyncing(false);
   }
+}
+
+async function downloadAll() {
+  if (state.bulk) { // зупинити
+    state.bulk.stop = true;
+    for (const id of downloads.keys()) cancelDownload(id);
+    return;
+  }
+  if (!preflight()) return;
+  const todo = allTracks().filter((t) => !isFresh(t));
+  if (!todo.length) { toast('Усі треки вже на телефоні', 'ok'); return; }
+  state.bulk = { stop: false, done: 0, total: todo.length };
+  setSyncing(state.syncing);
+  renderCounts();
+  let wakeLock = null;
+  try { wakeLock = await navigator.wakeLock.request('screen'); } catch (_) { /* ignore */ }
+  let failed = 0, lastErr = null;
+  for (const t of todo) {
+    if (state.bulk.stop) break;
+    try { await ensureDownloaded(t); }
+    catch (e) {
+      if (e.name === 'AbortError') break;
+      failed++; lastErr = e;
+      if (/місця/.test(e.message || '')) break;
+    }
+    state.bulk.done++;
+    renderCounts();
+  }
+  const stopped = state.bulk.stop;
+  state.bulk = null;
+  setSyncing(state.syncing);
+  if (wakeLock) wakeLock.release().catch(() => {});
+  renderCounts();
+  if (stopped) toast('Завантаження зупинено');
+  else if (failed) toast(`Не вдалося завантажити ${failed} ${tracksWord(failed)}. ${lastErr ? lastErr.message : ''}`, 'err', 4500);
+  else toast('Усі треки на телефоні ✓ Можна вмикати авіарежим', 'ok', 3500);
+}
+
+async function clearDownloads() {
+  const n = Object.keys(state.files).length;
+  if (!n) { toast('На телефоні немає завантажених треків'); return; }
+  const ok = await confirmSheet({
+    title: 'Видалити завантажене?',
+    text: `${n} ${tracksWord(n)} буде видалено з телефону. Завантажити знову можна будь-коли.`,
+    ok: 'Видалити',
+  });
+  if (!ok) return;
+  stopPlayback();
+  await blobClear('audio');
+  state.files = {};
+  await kvSet('files', state.files);
+  renderAll();
+  toast('Завантажене видалено');
 }
 
 /* ================= Відображення ================= */
-function render() {
-  $('setupCard').hidden = !!state.folderId;
-  $('syncCard').hidden = !state.folderId;
+function setView(v) {
+  state.view = v;
+  kvSet('view', v);
+  for (const s of ['audio', 'images', 'settings']) $('view-' + s).hidden = s !== v;
+  document.querySelectorAll('.menu-item').forEach((b) => {
+    const on = b.dataset.view === v;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-checked', String(on));
+  });
+  $('barTitle').textContent = $('view-' + v).dataset.title;
+  window.scrollTo(0, 0);
+  renderAll();
+}
 
+function renderAll() {
+  if (state.view === 'audio') renderAudio();
+  else if (state.view === 'images') renderImages();
+  else renderSettings();
+  $('syncBtn').disabled = !state.folderId;
+}
+
+function renderCounts() {
+  const all = allTracks();
+  const have = all.filter(isDownloaded);
+  if (state.view === 'audio') {
+    $('audioSub').textContent = all.length ? `${all.length} ${tracksWord(all.length)} · ${have.length} на телефоні` : '';
+  }
+  if (state.view === 'settings') renderSettings();
+}
+
+function renderAudio() {
   const lib = state.library;
-  const tabs = $('tabs');
-  const list = $('trackList');
-  const empty = $('emptyMsg');
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  $('installHint').hidden = !(ios && navigator.standalone === false) || state.hintClosed;
+  $('setup').hidden = !!state.folderId;
+  const seg = $('seg'), list = $('trackList'), empty = $('audioEmpty');
   list.innerHTML = '';
-  tabs.innerHTML = '';
-
-  if (!state.folderId) { tabs.hidden = true; empty.hidden = true; return; }
+  renderCounts();
+  if (!state.folderId) { seg.hidden = true; empty.hidden = true; return; }
   if (!lib || !lib.folders.length) {
-    tabs.hidden = true;
-    empty.hidden = false;
-    empty.textContent = 'Натисни «Оновити список», щоб побачити медитації з Google Drive.';
+    seg.hidden = true; empty.hidden = false;
+    empty.textContent = 'Натисни ⟳ угорі праворуч, щоб отримати список медитацій.';
     return;
   }
   empty.hidden = true;
 
-  tabs.hidden = lib.folders.length < 2;
+  seg.hidden = lib.folders.length < 2;
+  seg.querySelectorAll('.seg-btn').forEach((b) => b.remove());
+  seg.style.setProperty('--n', lib.folders.length);
+  seg.style.setProperty('--i', state.tab);
   lib.folders.forEach((f, i) => {
     const b = document.createElement('button');
-    b.className = 'tab' + (i === state.tab ? ' active' : '');
+    b.className = 'seg-btn' + (i === state.tab ? ' active' : '');
+    b.setAttribute('role', 'tab');
+    b.setAttribute('aria-selected', String(i === state.tab));
     b.textContent = f.name;
-    b.onclick = () => { state.tab = i; kvSet('tab', i); render(); };
-    tabs.appendChild(b);
+    b.onclick = () => {
+      if (state.tab === i) return;
+      state.tab = i; kvSet('tab', i);
+      seg.style.setProperty('--i', i);
+      seg.querySelectorAll('.seg-btn').forEach((x, j) => { x.classList.toggle('active', j === i); x.setAttribute('aria-selected', String(j === i)); });
+      renderTracks();
+    };
+    seg.appendChild(b);
   });
-
-  const folder = lib.folders[state.tab] || lib.folders[0];
-  for (const t of folder.tracks) list.appendChild(trackRow(t, folder.name));
+  renderTracks();
 }
 
-const ICON_DL = '<svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M11 4h2v9.17l3.59-3.58L18 11l-6 6-6-6 1.41-1.41L11 13.17zM5 19h14v2H5z"/></svg>';
-const ICON_OK = '<svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>';
+function renderTracks() {
+  const list = $('trackList');
+  list.innerHTML = '';
+  const lib = state.library;
+  const fi = Math.min(state.tab, lib.folders.length - 1);
+  const folder = lib.folders[fi];
+  for (const t of folder.tracks) list.appendChild(trackRow(t, folder.name, fi));
+}
 
-function trackRow(t, folderName) {
+function trackRow(t, folderName, fi) {
   const li = document.createElement('li');
   li.className = 'track';
   li.dataset.id = t.id;
   li.innerHTML = `
-    <div class="dot"><svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M8 5v14l11-7z"/></svg></div>
+    <div class="art art-sm"><div class="eq"><i></i><i></i><i></i></div></div>
     <div class="info"><div class="name"></div><div class="meta"></div></div>
     <button class="dl" type="button"></button>`;
-  li.querySelector('.name').textContent = t.name;
-  li.onclick = () => playTrack(t, folderName);
+  li.querySelector('.name').textContent = displayName(t.name);
+  li.onclick = () => playTrack(t, folderName, fi);
   li.querySelector('.dl').onclick = (e) => {
     e.stopPropagation();
-    if (!isFresh(t) && !downloads.has(t.id)) downloadOne(t);
+    if (downloads.has(t.id)) cancelDownload(t.id);
+    else if (!isFresh(t)) downloadOne(t);
   };
+  paintArt(li.querySelector('.art'), t, fi, false);
   paintRow(li, t);
   return li;
 }
@@ -439,43 +565,129 @@ function trackRow(t, folderName) {
 function paintRow(li, t) {
   const have = isDownloaded(t);
   const dl = downloads.get(t.id);
-  const playing = state.current && state.current.track.id === t.id;
+  const cur = state.current && state.current.track.id === t.id;
   li.classList.toggle('missing', !have && !dl);
-  li.classList.toggle('playing', !!playing);
-  let meta = t.size ? fmtMB(t.size) : '';
-  if (dl) meta += ` · завантаження ${dl.pct}%`;
-  else if (!have) meta += ' · не завантажено';
-  else if (!isFresh(t)) meta += ' · є новіша версія';
-  li.querySelector('.meta').textContent = meta;
+  li.classList.toggle('playing', !!cur);
+  li.classList.toggle('paused', !!cur && audio.paused);
+  const parts = [];
+  if (state.durations[t.id]) parts.push(fmtDur(state.durations[t.id]));
+  if (dl) parts.push(`завантаження ${dl.pct}%`);
+  else if (!have) parts.push(fmtBytes(t.size));
+  else if (!isFresh(t)) parts.push('є новіша версія');
+  else if (!parts.length) parts.push(fmtBytes(t.size));
+  li.querySelector('.meta').textContent = parts.join(' · ');
 
   const btn = li.querySelector('.dl');
   btn.className = 'dl';
   if (dl) {
     btn.classList.add('busy');
-    btn.innerHTML = `<span class="ring" style="--p:${dl.pct}"></span>`;
-    btn.setAttribute('aria-label', `Завантаження ${dl.pct}%`);
+    btn.innerHTML = `<span class="ring" style="--p:${dl.pct}"></span><svg class="stop"><use href="#i-stop"/></svg>`;
+    btn.setAttribute('aria-label', `Завантаження ${dl.pct}%. Натисни, щоб скасувати`);
   } else if (isFresh(t)) {
     btn.classList.add('done');
-    btn.innerHTML = ICON_OK;
+    btn.innerHTML = '<svg><use href="#i-done"/></svg>';
     btn.setAttribute('aria-label', 'Завантажено');
   } else {
-    btn.innerHTML = ICON_DL;
+    btn.innerHTML = '<svg><use href="#i-down"/></svg>';
     btn.setAttribute('aria-label', 'Завантажити');
   }
 }
 
 function updateTrackRow(id) {
   const li = document.querySelector(`.track[data-id="${CSS.escape(id)}"]`);
-  if (!li || !state.library) return;
-  const t = state.library.folders.flatMap((f) => f.tracks).find((x) => x.id === id);
+  if (!li) return;
+  const t = allTracks().find((x) => x.id === id);
   if (t) paintRow(li, t);
 }
+function repaintRows() { allTracks().forEach((t) => updateTrackRow(t.id)); }
+
+function renderImages() {
+  const gal = $('gallery'), empty = $('imgEmpty');
+  gal.innerHTML = '';
+  const groups = (state.library && state.library.imageGroups) || [];
+  const n = allImages().length;
+  $('imgSub').textContent = n ? `${n} ${plural(n, 'зображення', 'зображення', 'зображень')}` : '';
+  if (!n) {
+    empty.hidden = false;
+    empty.textContent = state.folderId ? 'Зображень поки немає. Додай папку з ними в Google Drive і натисни ⟳.' : 'Спершу підключи папку в налаштуваннях.';
+    return;
+  }
+  empty.hidden = true;
+  let idx = 0;
+  for (const g of groups) {
+    if (groups.length > 1) {
+      const h = document.createElement('h2'); h.className = 'gal-title'; h.textContent = g.name; gal.appendChild(h);
+    }
+    const grid = document.createElement('div'); grid.className = 'grid';
+    for (const im of g.images) {
+      const i = idx++;
+      const tile = document.createElement('button');
+      tile.className = 'tile loading';
+      tile.setAttribute('aria-label', im.name);
+      const img = document.createElement('img');
+      img.alt = im.name;
+      img.onload = () => { img.classList.add('loaded'); tile.classList.remove('loading'); };
+      tile.appendChild(img);
+      tile.onclick = () => openViewer(i);
+      grid.appendChild(tile);
+      imageUrl(im).then((u) => { if (u) img.src = u; else tile.classList.remove('loading'); })
+        .catch(() => tile.classList.remove('loading'));
+    }
+    gal.appendChild(grid);
+  }
+}
+
+async function renderSettings() {
+  const all = allTracks();
+  const have = all.filter(isDownloaded);
+  const total = all.reduce((s, t) => s + t.size, 0);
+  const got = have.reduce((s, t) => s + t.size, 0);
+  $('dlCount').textContent = all.length ? `${have.length} з ${all.length} ${plural(all.length, 'треку', 'треків', 'треків')}` : 'Список ще не отримано';
+  $('dlSize').textContent = all.length ? `${fmtBytes(got)} з ${fmtBytes(total)}` : '';
+  $('dlMeter').style.width = total ? `${Math.round((got / total) * 100)}%` : '0%';
+  const b = state.bulk;
+  $('dlAllLabel').textContent = b ? `Зупинити · ${b.done} з ${b.total}` : 'Завантажити все';
+  $('dlAllBtn').querySelector('use').setAttribute('href', b ? '#i-stop' : '#i-cloud');
+  $('dlAllBtn').disabled = !all.length;
+  $('clearBtn').disabled = !have.length || !!b;
+  if (document.activeElement !== $('folderInput')) {
+    $('folderInput').value = state.folderId ? `https://drive.google.com/drive/folders/${state.folderId}` : '';
+  }
+  $('appVersion').textContent = VERSION;
+  try {
+    const est = await navigator.storage.estimate();
+    $('storeUsed').textContent = fmtBytes(est.usage || 0);
+  } catch (_) { $('storeUsed').textContent = '—'; }
+  try {
+    $('storePersist').textContent = (navigator.storage.persisted && await navigator.storage.persisted()) ? 'Увімкнено' : 'Вимкнено';
+  } catch (_) { $('storePersist').textContent = '—'; }
+}
+
+/* ================= Меню ================= */
+function toggleMenu(open) {
+  const m = $('menu');
+  const on = open ?? !m.classList.contains('open');
+  m.classList.toggle('open', on);
+  $('menuScrim').hidden = !on;
+  $('menuBtn').setAttribute('aria-expanded', String(on));
+}
+$('menuBtn').onclick = () => toggleMenu();
+$('menuScrim').onclick = () => toggleMenu(false);
+document.querySelectorAll('.menu-item').forEach((b) => { b.onclick = () => { toggleMenu(false); setView(b.dataset.view); }; });
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  toggleMenu(false);
+  if (!$('viewer').hidden) closeViewer();
+  else if ($('player').classList.contains('open')) closePlayer();
+});
+
+window.addEventListener('scroll', () => {
+  $('bar').classList.toggle('scrolled', window.scrollY > 36);
+}, { passive: true });
 
 /* ================= Плеєр ================= */
 const audio = $('audio');
 
-// Коротка тиша: айфон дозволяє запускати звук лише після дотику, тож «розблоковуємо»
-// аудіо одразу при натисканні, а справжній трек вмикаємо, коли він завантажиться.
 function silentWav() {
   const n = 800, b = new Uint8Array(44 + n * 2), v = new DataView(b.buffer);
   const w = (o, s) => { for (let i = 0; i < s.length; i++) b[o + i] = s.charCodeAt(i); };
@@ -487,98 +699,110 @@ function silentWav() {
 }
 let audioUnlocked = false;
 function unlockAudio() {
+  // айфон дозволяє звук лише після дотику, тож «розблоковуємо» аудіо одразу при натисканні
   if (audioUnlocked || (audio.src && !audio.paused)) return;
   audioUnlocked = true;
-  if (audio.src) return; // елемент уже грав після дотику
+  if (audio.src) return;
   audio.src = silentWav();
   audio.play().then(() => audio.pause()).catch(() => {});
 }
 
 let pendingPlay = null;
-async function playTrack(t, folderName) {
+async function playTrack(t, folderName, fi) {
   if (state.current && state.current.track.id === t.id) { togglePlay(); return; }
   if (!isDownloaded(t)) {
     if (!preflight()) return;
-    unlockAudio(); // має виконатися одразу, у момент дотику
+    unlockAudio();
     pendingPlay = t.id;
-    setStatus(`Завантажую «${t.name}»… Трек увімкнеться автоматично.`);
-    try {
-      await ensureDownloaded(t);
-    } catch (e) {
-      console.error(e);
-      setStatus(`Не вдалося завантажити «${t.name}». ${e.message || e}`, 'err');
-      return;
-    }
-    if (pendingPlay !== t.id) return; // за цей час обрали інший трек
-    if (!state.syncing) summaryStatus();
+    toast(`Завантажую «${t.name}»…`, '', 2000);
+    try { await ensureDownloaded(t); }
+    catch (e) { if (e.name !== 'AbortError') toast(`«${t.name}»: ${e.message || e}`, 'err', 4000); return; }
+    if (pendingPlay !== t.id) return;
   }
   pendingPlay = t.id;
-  const blob = await audioGet(t.id);
-  if (!blob) {
-    setStatus(`«${t.name}» не знайдено на телефоні. Спробуй завантажити ще раз.`, 'err');
-    return;
-  }
+  const blob = await blobGet('audio', t.id);
+  if (!blob) { toast('Трек не знайдено на телефоні. Завантаж його ще раз.', 'err'); return; }
   if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
   state.objectUrl = URL.createObjectURL(blob);
-  state.current = { track: t, folderName };
+  state.current = { track: t, folderName, fi };
   audio.src = state.objectUrl;
-  $('nowTitle').textContent = t.name;
-  $('nowFolder').textContent = folderName;
-  $('player').hidden = false;
-  document.body.classList.add('has-player');
+  showNowPlaying();
+  try { await audio.play(); } catch (e) { updatePlayUi(); }
+}
+
+function stopPlayback() {
+  audio.pause();
+  audio.removeAttribute('src');
+  audio.load();
+  state.current = null;
+  $('mini').hidden = true;
+  closePlayer();
+  if (state.objectUrl) { URL.revokeObjectURL(state.objectUrl); state.objectUrl = null; }
+}
+
+function showNowPlaying() {
+  const { track: t, folderName, fi } = state.current;
+  $('miniTitle').textContent = $('playerTitle').textContent = displayName(t.name);
+  $('miniSub').textContent = $('playerSub').textContent = folderName;
+  $('mini').hidden = false;
+  paintArt($('miniArt'), t, fi);
+  paintArt($('playerArt'), t, fi).then(() => {
+    const img = $('playerArt').style.backgroundImage;
+    $('playerBg').style.backgroundImage = img;
+    $('player').classList.toggle('wall', !!img);
+  });
   setupMediaSession(t, folderName);
-  document.querySelectorAll('.track').forEach((li) => li.classList.toggle('playing', li.dataset.id === t.id));
-  try {
-    await audio.play();
-  } catch (e) {
-    console.warn(e);
-    updatePlayUi(); // якщо айфон не дав запустити автоматично — достатньо натиснути ▶
-  }
+  repaintRows();
 }
 
 function togglePlay() {
-  if (!audio.src) return;
+  if (!audio.src || !state.current) return;
   if (audio.paused) audio.play().catch(() => {}); else audio.pause();
 }
 function skip(sec) {
   if (!audio.src) return;
-  audio.currentTime = Math.max(0, Math.min((audio.duration || 0), audio.currentTime + sec));
+  audio.currentTime = Math.max(0, Math.min(audio.duration || 0, audio.currentTime + sec));
 }
 
 function updatePlayUi() {
   const paused = audio.paused;
-  $('playIcon').style.display = paused ? '' : 'none';
-  $('pauseIcon').style.display = paused ? 'none' : '';
+  const icon = paused ? '#i-play' : '#i-pause';
+  $('playBtn').querySelector('use').setAttribute('href', icon);
+  $('miniPlay').querySelector('use').setAttribute('href', icon);
   $('playBtn').setAttribute('aria-label', paused ? 'Відтворити' : 'Пауза');
+  $('miniPlay').setAttribute('aria-label', paused ? 'Відтворити' : 'Пауза');
+  $('player').classList.toggle('playing', !paused);
   if ('mediaSession' in navigator) navigator.mediaSession.playbackState = paused ? 'paused' : 'playing';
+  if (state.current) updateTrackRow(state.current.track.id);
 }
 
 let seeking = false;
 function updateTime() {
-  const d = audio.duration;
-  $('durTime').textContent = fmtTime(d);
-  $('curTime').textContent = fmtTime(audio.currentTime);
+  if (!state.current) return;
+  const d = audio.duration, c = audio.currentTime;
+  const p = isFinite(d) && d > 0 ? (c / d) * 100 : 0;
+  $('miniBar').style.width = p + '%';
   if (!seeking) {
     $('seek').max = isFinite(d) ? Math.floor(d) : 0;
-    $('seek').value = Math.floor(audio.currentTime);
+    $('seek').value = Math.floor(c);
+    $('seek').style.setProperty('--p', p + '%');
+    $('curTime').textContent = fmtTime(c);
+    $('remTime').textContent = '−' + fmtTime((isFinite(d) ? d : 0) - c);
   }
 }
 function updatePositionState() {
   if (!('mediaSession' in navigator) || !navigator.mediaSession.setPositionState) return;
   const d = audio.duration;
   if (!isFinite(d) || d <= 0) return;
-  try {
-    navigator.mediaSession.setPositionState({ duration: d, position: Math.min(audio.currentTime, d), playbackRate: audio.playbackRate || 1 });
-  } catch (_) { /* ignore */ }
+  try { navigator.mediaSession.setPositionState({ duration: d, position: Math.min(audio.currentTime, d), playbackRate: audio.playbackRate || 1 }); } catch (_) { /* ignore */ }
 }
-
 function setupMediaSession(t, folderName) {
   if (!('mediaSession' in navigator)) return;
   const icon = new URL('icons/icon-512.png', location.href).href;
-  navigator.mediaSession.metadata = new MediaMetadata({
-    title: t.name, artist: folderName, album: 'Медитації',
-    artwork: [{ src: icon, sizes: '512x512', type: 'image/png' }],
-  });
+  const im = artFor(t);
+  const artwork = [{ src: icon, sizes: '512x512', type: 'image/png' }];
+  if (im && imgUrls.get(im.id)) artwork.unshift({ src: imgUrls.get(im.id), sizes: '1290x2796', type: 'image/jpeg' });
+  navigator.mediaSession.metadata = new MediaMetadata({ title: displayName(t.name), artist: folderName, album: 'Медитації', artwork });
   const set = (a, h) => { try { navigator.mediaSession.setActionHandler(a, h); } catch (_) { /* ignore */ } };
   set('play', () => audio.play());
   set('pause', () => audio.pause());
@@ -593,105 +817,187 @@ audio.addEventListener('play', updatePlayUi);
 audio.addEventListener('pause', updatePlayUi);
 audio.addEventListener('ended', updatePlayUi);
 audio.addEventListener('timeupdate', updateTime);
-audio.addEventListener('loadedmetadata', () => { updateTime(); updatePositionState(); });
+audio.addEventListener('loadedmetadata', () => {
+  updateTime(); updatePositionState();
+  if (state.current && isFinite(audio.duration)) saveDuration(state.current.track.id, audio.duration);
+});
 audio.addEventListener('seeked', updatePositionState);
-audio.addEventListener('error', () => setStatus('Не вдалося відтворити файл. Можливо, формат не підтримується айфоном.', 'err'));
+audio.addEventListener('error', () => { if (state.current) toast('Не вдалося відтворити файл', 'err'); });
 
 $('playBtn').onclick = togglePlay;
+$('miniPlay').onclick = togglePlay;
 $('backBtn').onclick = () => skip(-15);
 $('fwdBtn').onclick = () => skip(15);
-$('seek').addEventListener('input', () => { seeking = true; $('curTime').textContent = fmtTime(+$('seek').value); });
+$('seek').addEventListener('input', () => {
+  seeking = true;
+  const v = +$('seek').value, d = +$('seek').max || 1;
+  $('seek').style.setProperty('--p', (v / d) * 100 + '%');
+  $('curTime').textContent = fmtTime(v);
+  $('remTime').textContent = '−' + fmtTime(d - v);
+});
 $('seek').addEventListener('change', () => { audio.currentTime = +$('seek').value; seeking = false; });
 
-/* ================= Налаштування ================= */
-async function saveFolder(input, errEl) {
-  const id = parseFolderId(input.value);
-  if (!id) {
-    errEl.textContent = 'Не схоже на посилання на папку Google Drive. Воно має містити «/folders/…».';
-    errEl.hidden = false;
-    return false;
+/* Повноекранний плеєр: відкриття, згортання жестом униз */
+function openPlayer() { $('player').classList.add('open'); $('player').setAttribute('aria-hidden', 'false'); }
+function closePlayer() {
+  const p = $('player');
+  p.classList.remove('open', 'dragging');
+  p.style.transform = '';
+  p.setAttribute('aria-hidden', 'true');
+}
+$('miniOpen').onclick = openPlayer;
+$('playerClose').onclick = closePlayer;
+$('playerGrab').onclick = closePlayer;
+
+/* Повтор треку */
+function setRepeat(on) {
+  audio.loop = on;
+  $('repeatBtn').classList.toggle('on', on);
+  $('repeatBtn').setAttribute('aria-pressed', String(on));
+  try { localStorage.setItem('repeat', on ? '1' : ''); } catch (_) { /* ignore */ }
+}
+$('repeatBtn').onclick = () => { setRepeat(!audio.loop); toast(audio.loop ? 'Повтор увімкнено' : 'Повтор вимкнено'); };
+// Повтор увімкнений за замовчуванням: зазвичай за раз слухають одну медитацію
+try { const r = localStorage.getItem('repeat'); setRepeat(r === null ? true : r === '1'); } catch (_) { setRepeat(true); }
+(() => {
+  const p = $('player');
+  let y0 = null, dy = 0, t0 = 0;
+  p.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('input, button')) return;
+    y0 = e.clientY; dy = 0; t0 = Date.now();
+    p.classList.add('dragging');
+  });
+  p.addEventListener('pointermove', (e) => {
+    if (y0 == null) return;
+    dy = Math.max(0, e.clientY - y0);
+    p.style.transform = `translateY(${dy}px)`;
+  });
+  const end = () => {
+    if (y0 == null) return;
+    p.classList.remove('dragging');
+    const fast = dy / Math.max(1, Date.now() - t0) > 0.6;
+    if (dy > 140 || (fast && dy > 40)) closePlayer(); else p.style.transform = '';
+    y0 = null;
+  };
+  p.addEventListener('pointerup', end);
+  p.addEventListener('pointercancel', end);
+})();
+
+/* ================= Перегляд зображень ================= */
+let viewerIdx = 0;
+function openViewer(i) {
+  const imgs = allImages();
+  const track = $('viewerTrack');
+  track.innerHTML = '';
+  imgs.forEach((im) => {
+    const s = document.createElement('div'); s.className = 'slide';
+    const img = document.createElement('img'); img.alt = im.name;
+    s.appendChild(img); track.appendChild(s);
+    imageUrl(im).then((u) => { if (u) img.src = u; }).catch(() => {});
+  });
+  $('viewer').hidden = false;
+  $('viewer').classList.remove('bare');
+  document.body.style.overflow = 'hidden';
+  requestAnimationFrame(() => { track.scrollLeft = i * track.clientWidth; setViewerIdx(i); });
+}
+function setViewerIdx(i) {
+  viewerIdx = i;
+  $('viewerCount').textContent = `${i + 1} з ${allImages().length}`;
+}
+function closeViewer() { $('viewer').hidden = true; document.body.style.overflow = ''; }
+$('viewerTrack').addEventListener('scroll', () => {
+  const t = $('viewerTrack');
+  const i = Math.round(t.scrollLeft / Math.max(1, t.clientWidth));
+  if (i !== viewerIdx) setViewerIdx(i);
+}, { passive: true });
+$('viewerTrack').addEventListener('click', () => $('viewer').classList.toggle('bare'));
+$('viewerClose').onclick = closeViewer;
+$('viewerShare').onclick = async () => {
+  const im = allImages()[viewerIdx];
+  if (!im) return;
+  const blob = await blobGet('images', im.id);
+  if (!blob) { toast('Зображення ще не завантажено', 'err'); return; }
+  const file = new File([blob], `${im.name}.jpg`, { type: blob.type || 'image/jpeg' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); } catch (_) { /* скасовано */ }
+  } else {
+    const a = document.createElement('a');
+    a.href = imgUrls.get(im.id) || URL.createObjectURL(blob);
+    a.download = file.name; a.click();
   }
-  errEl.hidden = true;
+};
+
+/* ================= Налаштування ================= */
+async function saveFolder(input) {
+  const id = parseFolderId(input.value);
+  if (!id) { toast('Це не схоже на посилання на папку Google Drive', 'err', 3500); return; }
   const changed = id !== state.folderId;
   state.folderId = id;
   await kvSet('folderId', id);
   if (changed) {
-    state.library = null;
-    state.tab = 0;
+    state.library = null; state.tab = 0;
     await kvSet('library', null);
   }
-  render();
-  return changed;
+  if (state.view !== 'audio') setView('audio'); else renderAll();
+  if (changed) sync(); else toast('Збережено', 'ok');
 }
-
-async function updateStorageInfo() {
-  const n = Object.keys(state.files).length;
-  let text = `Треків: ${n}`;
-  try {
-    const est = await navigator.storage.estimate();
-    text += ` · зайнято ${fmtMB(est.usage || 0)}`;
-  } catch (_) { /* ignore */ }
-  try {
-    if (navigator.storage.persisted && await navigator.storage.persisted()) text += ' · захищено від очищення';
-  } catch (_) { /* ignore */ }
-  $('storageInfo').textContent = text;
-}
-
-function openSettings() {
-  $('folderInput').value = state.folderId ? `https://drive.google.com/drive/folders/${state.folderId}` : '';
-  $('folderError').hidden = true;
-  updateStorageInfo();
-  $('settings').showModal();
-}
-
-$('settingsBtn').onclick = openSettings;
-$('setupSave').onclick = async () => {
-  if (await saveFolder($('setupInput'), $('setupError'))) updateList();
-};
-$('folderSave').onclick = async () => {
-  const changed = await saveFolder($('folderInput'), $('folderError'));
-  if ($('folderError').hidden) {
-    $('settings').close();
-    if (changed) updateList();
-  }
-};
-$('clearBtn').onclick = async () => {
-  if (!confirm('Видалити всі завантажені треки з телефону? Їх можна буде завантажити знову.')) return;
-  audio.pause();
-  audio.removeAttribute('src');
-  audio.load();
-  state.current = null;
-  $('player').hidden = true;
-  document.body.classList.remove('has-player');
-  await audioClear();
-  state.files = {};
-  await kvSet('files', state.files);
-  updateStorageInfo();
-  render();
-  summaryStatus();
-};
+$('setupSave').onclick = () => saveFolder($('setupInput'));
+$('folderSave').onclick = () => saveFolder($('folderInput'));
+$('dlAllBtn').onclick = downloadAll;
+$('clearBtn').onclick = clearDownloads;
 $('syncBtn').onclick = sync;
-$('refreshBtn').onclick = updateList;
+$('hintClose').onclick = () => { state.hintClosed = true; kvSet('hintClosed', true); $('installHint').hidden = true; };
+
+/* ================= Тема ================= */
+const THEME_BG = { gold: '#110d0b', amber: '#110d0b', amethyst: '#110c12', jade: '#0d100c', moon: '#0e0f12' };
+function currentTheme() { try { return localStorage.getItem('theme') || 'gold'; } catch (_) { return 'gold'; } }
+function applyTheme(name) {
+  if (name === 'gold') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = name;
+  try { localStorage.setItem('theme', name); } catch (_) { /* ignore */ }
+  document.querySelector('meta[name="theme-color"]').content = THEME_BG[name] || THEME_BG.gold;
+  document.querySelectorAll('.theme').forEach((b) => b.classList.toggle('active', b.dataset.theme === name));
+  if (state.current) repaintNowArt();
+}
+function repaintNowArt() {
+  const { track: t, folderName, fi } = state.current;
+  paintArt($('miniArt'), t, fi);
+  paintArt($('playerArt'), t, fi).then(() => {
+    const img = $('playerArt').style.backgroundImage;
+    $('playerBg').style.backgroundImage = img;
+    $('player').classList.toggle('wall', !!img);
+    setupMediaSession(t, folderName);
+  });
+}
+document.querySelectorAll('.theme').forEach((b) => { b.onclick = () => applyTheme(b.dataset.theme); });
+applyTheme(currentTheme());
 
 /* ================= Старт ================= */
 (async function init() {
-  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
-  if (ios && navigator.standalone === false) $('installHint').hidden = false;
-
   try {
     state.folderId = (await kvGet('folderId')) || null;
     state.library = (await kvGet('library')) || null;
+    if (state.library && !state.library.imageGroups) state.library.imageGroups = [];
     state.files = (await kvGet('files')) || {};
+    state.imgFiles = (await kvGet('imgFiles')) || {};
+    state.durations = (await kvGet('durations')) || {};
     state.tab = (await kvGet('tab')) || 0;
+    state.hintClosed = !!(await kvGet('hintClosed'));
+    const v = await kvGet('view');
+    if (v) state.view = v;
     if (state.library && state.tab >= state.library.folders.length) state.tab = 0;
-  } catch (e) {
-    console.error(e);
-  }
-  render();
-  summaryStatus();
-  if (!apiKey()) setStatus('Не вставлено API-ключ у файл config.js (див. інструкцію).', 'err');
+  } catch (e) { console.error(e); }
+  setView(state.folderId ? state.view : 'audio');
+  if (!apiKey()) toast('Не вставлено API-ключ у config.js', 'err', 5000);
 
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js').catch((e) => console.warn('SW', e));
-  }
+  // Тривалість уже завантажених треків визначаємо у фоні
+  (async () => {
+    for (const t of allTracks()) {
+      if (!isDownloaded(t) || state.durations[t.id]) continue;
+      const b = await blobGet('audio', t.id);
+      if (b) { await saveDuration(t.id, await probeDuration(b)); updateTrackRow(t.id); }
+    }
+  })();
+
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
