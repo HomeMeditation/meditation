@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = '2.4';
+const VERSION = '2.5';
 const DRIVE = 'https://www.googleapis.com/drive/v3/files';
 const AUDIO_EXT = /\.(mp3|m4a|aac|wav|mp4|m4b|ogg|oga|opus|flac|aiff?)$/i;
 const IMAGE_EXT = /\.(jpe?g|png|webp|gif|heic|heif)$/i;
@@ -825,6 +825,52 @@ function stopPlayback() {
   if (state.objectUrl) { URL.revokeObjectURL(state.objectUrl); state.objectUrl = null; }
 }
 
+/* Вписує малюнок повністю у вільне місце між верхом і панеллю керування.
+   Межі малюнка (без чорного тла) міряються з самої картинки, тож підійде й інше зображення. */
+let artBox = null, artBoxUrl = '';
+async function measureArt(url) {
+  if (url === artBoxUrl) return;
+  artBoxUrl = url; artBox = null;
+  try {
+    const im = new Image(); im.src = url; await im.decode();
+    const w = 160, h = Math.max(1, Math.round(w * im.naturalHeight / im.naturalWidth));
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const cx = c.getContext('2d', { willReadFrequently: true }); cx.drawImage(im, 0, 0, w, h);
+    const d = cx.getImageData(0, 0, w, h).data;
+    let x0 = w, x1 = -1, y0 = h, y1 = -1;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      if (Math.max(d[i], d[i + 1], d[i + 2]) > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    }
+    if (url !== artBoxUrl) return;
+    artBox = x1 < 0
+      ? { x0: 0, x1: 1, y0: 0, y1: 1, aspect: w / h }
+      : { x0: x0 / w, x1: (x1 + 1) / w, y0: y0 / h, y1: (y1 + 1) / h, aspect: im.naturalWidth / im.naturalHeight };
+  } catch (_) { artBox = null; }
+  layoutPlayerArt();
+}
+function layoutPlayerArt() {
+  const player = $('player'), bg = $('playerBg');
+  if (!player.classList.contains('wall') || !artBox) return;
+  const sheet = $('playerSheet').getBoundingClientRect();
+  const panel = document.querySelector('.player-panel').getBoundingClientRect();
+  const grab = $('playerGrab').getBoundingClientRect();
+  const top = grab.bottom - sheet.top + 8;            // під смужкою-ручкою
+  const bottom = panel.top - sheet.top - 22;          // з відступом над панеллю
+  const boxH = bottom - top, boxW = sheet.width - 48;
+  if (boxH < 80) return;
+  const { x0, x1, y0, y1, aspect } = artBox;
+  // висота всієї картинки в px, щоб орнамент влазив і по висоті, і по ширині
+  const S = Math.min(boxH / (y1 - y0), boxW / ((x1 - x0) * aspect));
+  const ornH = (y1 - y0) * S;
+  const left = sheet.width / 2 - ((x0 + x1) / 2) * aspect * S;
+  const imgTop = top + (boxH - ornH) / 2 - y0 * S;
+  bg.style.backgroundSize = `auto ${S.toFixed(1)}px`;
+  bg.style.backgroundPosition = `${left.toFixed(1)}px ${imgTop.toFixed(1)}px`;
+  bg.style.setProperty('--art-cy', `${(top + boxH / 2).toFixed(1)}px`);
+}
+window.addEventListener('resize', () => requestAnimationFrame(layoutPlayerArt));
+
 function showNowPlaying() {
   const { track: t, folderName, fi } = state.current;
   $('miniTitle').textContent = $('playerTitle').textContent = displayName(t.name);
@@ -835,6 +881,8 @@ function showNowPlaying() {
     const img = $('playerArt').style.backgroundImage;
     $('playerBg').style.backgroundImage = img;
     $('player').classList.toggle('wall', !!img);
+    const m = img && img.match(/url\("?(.*?)"?\)/);
+    if (m) measureArt(m[1]); else layoutPlayerArt();
   });
   setupMediaSession(t, folderName);
   repaintRows();
@@ -961,7 +1009,7 @@ makeScrubber($('miniSeek'), {
 });
 
 /* Повноекранний плеєр: відкриття, згортання жестом униз */
-function openPlayer() { $('player').classList.add('open'); $('player').setAttribute('aria-hidden', 'false'); }
+function openPlayer() { $('player').classList.add('open'); $('player').setAttribute('aria-hidden', 'false'); layoutPlayerArt(); }
 function closePlayer() {
   const p = $('player');
   p.classList.remove('open', 'dragging');

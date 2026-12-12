@@ -375,11 +375,11 @@ main { padding: 0 16px calc(var(--bottom) + 110px); }
 }
 .player-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10, 8, 7, .1), rgba(10, 8, 7, .7) 70%); }
 /* Зображення як «шпалери» плеєра */
-.player.wall .player-bg { inset: 0; filter: none; transform: scale(1.02); background-size: auto 84%; background-repeat: no-repeat; background-position: center calc(var(--top) - 6%); background-color: transparent; mix-blend-mode: screen; /* чорний фон картинки зливається з бордовим */ transform-origin: 50% 30%; }
+.player.wall .player-bg { inset: 0; filter: none; transform: scale(1); background-size: auto 84%; background-repeat: no-repeat; background-position: center calc(var(--top) - 6%); background-color: transparent; mix-blend-mode: screen; /* чорний фон картинки зливається з бордовим */ transform-origin: 50% var(--art-cy, 30%); } /* розмір і місце задає layoutPlayerArt() */
 .player.wall.playing .player-bg { animation: breathe 9s ease-in-out infinite; }
 .player.wall .player-bg::after { background: linear-gradient(180deg, rgba(0, 0, 0, .35) 0%, rgba(0, 0, 0, 0) 18%, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, .45) 80%, rgba(0, 0, 0, .7) 100%); }
 .player.wall .player-art { visibility: hidden; }
-@keyframes breathe { 0%, 100% { transform: scale(1.02); } 50% { transform: scale(1.07); } }
+@keyframes breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.035); } }
 .player-inner {
   position: relative; height: 100%; display: flex; flex-direction: column; align-items: center;
   padding: calc(var(--top) + 6px) 14px calc(var(--bottom) + 14px);
