@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = '2.2';
+const VERSION = '2.3';
 const DRIVE = 'https://www.googleapis.com/drive/v3/files';
 const AUDIO_EXT = /\.(mp3|m4a|aac|wav|mp4|m4b|ogg|oga|opus|flac|aiff?)$/i;
 const IMAGE_EXT = /\.(jpe?g|png|webp|gif|heic|heif)$/i;
@@ -884,7 +884,7 @@ function updatePositionState() {
 function setupMediaSession(t, folderName) {
   if (!('mediaSession' in navigator)) return;
   // iOS бере колір Dynamic Island з обкладинки, тому вона — у кольорі оформлення
-  const art = new URL(currentTheme() === 'neutral' ? 'icons/art-neutral.png' : 'icons/art.png', location.href).href;
+  const art = new URL(`icons/${THEMES[currentTheme()].art}`, location.href).href;
   const artwork = [{ src: art, sizes: '512x512', type: 'image/png' }];
   navigator.mediaSession.metadata = new MediaMetadata({ title: displayName(t.name), artist: folderName, album: 'Медитація', artwork });
   const set = (a, h) => { try { navigator.mediaSession.setActionHandler(a, h); } catch (_) { /* ignore */ } };
@@ -1072,12 +1072,29 @@ $('syncBtn').onclick = sync;
 $('hintClose').onclick = () => { state.hintClosed = true; kvSet('hintClosed', true); $('installHint').hidden = true; };
 
 /* ================= Оформлення ================= */
-function currentTheme() { try { return localStorage.getItem('theme') === 'neutral' ? 'neutral' : 'burgundy'; } catch (_) { return 'burgundy'; } }
+const THEMES = {
+  burgundy: { meta: '#10090b', art: 'art.png' },
+  neutral: { meta: '#0e0e10', art: 'art-neutral.png' },
+  ornament: { meta: '#120a0b', art: 'art-ornament.png' },   // «В стилі школи У-ВЕЙ»: кольори орнаменту
+};
+// За замовчуванням — «В стилі школи У-ВЕЙ». Мітка themeV переводить на неї один раз
+// тих, у кого вже була збережена інша тема; далі вибір користувача зберігається.
+const THEME_VERSION = '3';
+function currentTheme() {
+  try {
+    if (localStorage.getItem('themeV') !== THEME_VERSION) {
+      localStorage.setItem('themeV', THEME_VERSION);
+      localStorage.setItem('theme', 'ornament');
+    }
+    const t = localStorage.getItem('theme');
+    return THEMES[t] ? t : 'ornament';
+  } catch (_) { return 'ornament'; }
+}
 function applyTheme(name) {
-  if (name === 'neutral') document.documentElement.dataset.theme = 'neutral';
+  if (name !== 'burgundy') document.documentElement.dataset.theme = name;
   else delete document.documentElement.dataset.theme;
   try { localStorage.setItem('theme', name); } catch (_) { /* ignore */ }
-  document.querySelector('meta[name="theme-color"]').content = name === 'neutral' ? '#0e0e10' : '#10090b';
+  document.querySelector('meta[name="theme-color"]').content = THEMES[name].meta;
   document.querySelectorAll('#themes .choice').forEach((b) => {
     const on = b.dataset.theme === name;
     b.classList.toggle('active', on);

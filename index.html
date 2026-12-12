@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Медитація</title>
-  <meta name="theme-color" content="#10090b">
+  <meta name="theme-color" content="#120a0b">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
   <link rel="stylesheet" href="style.css">
-  <script>try { if (localStorage.getItem('theme') === 'neutral') document.documentElement.dataset.theme = 'neutral'; } catch (e) {}</script>
+  <script>try { var t = localStorage.getItem('themeV') === '3' ? localStorage.getItem('theme') : 'ornament'; if (t !== 'burgundy' && t !== 'neutral') t = 'ornament'; if (t !== 'burgundy') document.documentElement.dataset.theme = t; } catch (e) { document.documentElement.dataset.theme = 'ornament'; }</script>
 </head>
 <body>
   <!-- Іконки (тонкі лінії в стилі SF Symbols) -->
@@ -92,6 +92,7 @@
 
       <h3 class="group-label">Оформлення</h3>
       <div class="group glass" id="themes">
+        <button class="row choice" data-theme="ornament"><span class="sw" style="background:radial-gradient(circle at 50% 45%,#f7f4ec 0 18%,#bc9f76 19% 30%,#4a1420 31%,#190d10)"></span><span class="lbl">В стилі школи У-ВЕЙ</span><svg class="ck"><use href="#i-check"/></svg></button>
         <button class="row choice" data-theme="burgundy"><span class="sw" style="background:linear-gradient(145deg,#7a1e30,#190d10)"></span><span class="lbl">Гранатова</span><svg class="ck"><use href="#i-check"/></svg></button>
         <button class="row choice" data-theme="neutral"><span class="sw" style="background:linear-gradient(145deg,#77777f,#0e0e10)"></span><span class="lbl">Нейтральна</span><svg class="ck"><use href="#i-check"/></svg></button>
       </div>
