@@ -17,6 +17,7 @@
   --art-bg: #3b0f1a;
   --bar: rgba(255, 255, 255, .92);
   --danger: #ff6a5f;
+  --shade: .52;   /* затемнення панелей: 0 — прозоре скло, .8 — майже суцільні темні (повзунок у налаштуваннях) */
   --r-card: 22px;
   --r-btn: 14px;
   --ease: cubic-bezier(.32, .72, 0, 1);      /* крива iOS-шторок */
@@ -54,7 +55,8 @@ html[data-theme="ornament"] {
 }
 html[data-theme="ornament"] .glass,
 html[data-theme="ornament"] .group,
-html[data-theme="ornament"] .list { border-color: rgba(188, 159, 118, .2); }
+html[data-theme="ornament"] .list,
+html[data-theme="ornament"] .segmented { border-color: rgba(188, 159, 118, .2); }
 html[data-theme="ornament"] .glass-btn,
 html[data-theme="ornament"] .ctl { color: #f7f4ec; box-shadow: inset 0 0 0 .5px rgba(188, 159, 118, .35), inset 0 .75px 0 rgba(247, 244, 236, .22); }
 html[data-theme="ornament"] .btn-primary { background: #f3ead8; color: #2a1a0a; }
@@ -88,7 +90,9 @@ svg { width: 22px; height: 22px; flex: none; }
 /* ============ Скло ============ */
 /* «Рідке скло»: напівпрозорість, розмиття, світлий відблиск по верхньому краю */
 .glass {
-  background: linear-gradient(180deg, rgba(255, 255, 255, .095) 0%, rgba(255, 255, 255, .04) 100%);
+  background:
+    linear-gradient(rgba(0, 0, 0, var(--shade)), rgba(0, 0, 0, var(--shade))),
+    linear-gradient(180deg, rgba(255, 255, 255, .095) 0%, rgba(255, 255, 255, .04) 100%);
   border: .5px solid rgba(255, 255, 255, .13);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, .14),
@@ -218,16 +222,24 @@ main { padding: 0 16px calc(var(--bottom) + 110px); }
 .segmented {
   --n: 1; --i: 0;
   position: relative; display: flex; padding: 3px; margin-bottom: 14px;
-  border-radius: 12px; background: rgba(118, 118, 128, .2);
-  border: .5px solid rgba(255, 255, 255, .05);
+  border-radius: 12px;
+  /* те саме тепле скло, що й у панелей, але трохи світліше (це кнопка, а не вміст)
+     і так само реагує на повзунок затемнення */
+  background:
+    linear-gradient(rgba(0, 0, 0, calc(var(--shade) * .7)), rgba(0, 0, 0, calc(var(--shade) * .7))),
+    linear-gradient(180deg, rgba(255, 255, 255, .12) 0%, rgba(255, 255, 255, .07) 100%);
+  border: .5px solid rgba(255, 255, 255, .13);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12);
+  -webkit-backdrop-filter: blur(34px) saturate(180%);
+  backdrop-filter: blur(34px) saturate(180%);
 }
 .seg-thumb {
   position: absolute; top: 3px; bottom: 3px; left: 3px;
   width: calc((100% - 6px) / var(--n));
   transform: translateX(calc(var(--i) * 100%));
-  border-radius: 9px; background: rgba(255, 255, 255, .15);
-  border: .5px solid rgba(255, 255, 255, .12);
-  box-shadow: 0 3px 10px rgba(0, 0, 0, .25);
+  border-radius: 9px; background: rgba(255, 255, 255, .14);
+  border: .5px solid rgba(255, 255, 255, .14);
+  box-shadow: inset 0 .75px 0 rgba(255, 255, 255, .2), 0 3px 10px rgba(0, 0, 0, .22);
   transition: transform .4s var(--ease);
 }
 .seg-btn {
@@ -326,7 +338,9 @@ main { padding: 0 16px calc(var(--bottom) + 110px); }
   position: fixed; z-index: 20; left: 10px; right: 10px; bottom: calc(var(--bottom) + 10px);
   display: flex; align-items: center; gap: 4px; padding: 8px 8px 8px 8px;
   border-radius: 20px; overflow: hidden;
-  background: linear-gradient(180deg, rgba(var(--surface), .55), rgba(var(--surface), .4));
+  background:
+    linear-gradient(rgba(0, 0, 0, var(--shade)), rgba(0, 0, 0, var(--shade))),
+    linear-gradient(180deg, rgba(var(--surface), .55), rgba(var(--surface), .4));
   border: .5px solid rgba(255, 255, 255, .15);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 14px 40px rgba(0, 0, 0, .45);
   animation: miniIn .5s var(--ease);
@@ -482,3 +496,22 @@ main { padding: 0 16px calc(var(--bottom) + 110px); }
 .row.choice .lbl { flex: 1; }
 .row.choice .ck { width: 20px; height: 20px; color: var(--text); opacity: 0; }
 .row.choice.active .ck { opacity: 1; }
+
+/* ============ Повзунок затемнення ============ */
+.row.slider-row { flex-direction: column; align-items: stretch; gap: 8px; padding: 14px 16px 12px; }
+.slider-head { display: flex; justify-content: space-between; align-items: baseline; }
+.slider-ends { display: flex; justify-content: space-between; font-size: 12px; color: var(--text3); margin-top: -2px; }
+.slider {
+  -webkit-appearance: none; appearance: none; width: 100%; height: 28px; background: none; margin: 0; touch-action: pan-y;
+}
+.slider::-webkit-slider-runnable-track {
+  height: 4px; border-radius: 2px;
+  background: linear-gradient(90deg, var(--bar) var(--v, 0%), rgba(255, 255, 255, .18) var(--v, 0%));
+}
+.slider::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 26px; height: 26px; margin-top: -11px; border-radius: 50%;
+  background: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .35), 0 0 0 .5px rgba(0, 0, 0, .1);
+}
+.slider::-moz-range-track { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .18); }
+.slider::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--bar); }
+.slider::-moz-range-thumb { width: 26px; height: 26px; border: 0; border-radius: 50%; background: #fff; }

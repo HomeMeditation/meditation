@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = '2.3';
+const VERSION = '2.4';
 const DRIVE = 'https://www.googleapis.com/drive/v3/files';
 const AUDIO_EXT = /\.(mp3|m4a|aac|wav|mp4|m4b|ogg|oga|opus|flac|aiff?)$/i;
 const IMAGE_EXT = /\.(jpe?g|png|webp|gif|heic|heif)$/i;
@@ -1104,6 +1104,20 @@ function applyTheme(name) {
 }
 document.querySelectorAll('#themes .choice').forEach((b) => { b.onclick = () => applyTheme(b.dataset.theme); });
 applyTheme(currentTheme());
+
+/* Затемнення панелей: 0 — прозоре скло, 100 — майже суцільні темні */
+const SHADE_DEFAULT = 65;
+function applyShade(v, save) {
+  v = Math.max(0, Math.min(100, Math.round(v)));
+  document.documentElement.style.setProperty('--shade', (v / 100 * 0.8).toFixed(3));
+  const r = $('shadeRange');
+  r.value = v;
+  r.style.setProperty('--v', v + '%');
+  $('shadeVal').textContent = v + '%';
+  if (save) { try { localStorage.setItem('shade', String(v)); } catch (_) { /* ignore */ } }
+}
+$('shadeRange').addEventListener('input', (e) => applyShade(+e.target.value, true));
+try { const s = localStorage.getItem('shade'); applyShade(s === null ? SHADE_DEFAULT : +s, false); } catch (_) { applyShade(SHADE_DEFAULT, false); }
 
 /* ================= Старт ================= */
 (async function init() {
