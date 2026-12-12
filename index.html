@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Медитації</title>
+  <meta name="theme-color" content="#14151d">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Медитації">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>Медитації</h1>
+    <button id="settingsBtn" class="icon-btn" aria-label="Налаштування">
+      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7zm7.43-2.53c.04-.32.07-.64.07-.97s-.03-.66-.07-1l2.11-1.63a.5.5 0 0 0 .12-.64l-2-3.46a.5.5 0 0 0-.61-.22l-2.49 1a7.3 7.3 0 0 0-1.69-.98l-.38-2.65A.49.49 0 0 0 14 2h-4a.49.49 0 0 0-.49.42l-.38 2.65c-.61.25-1.17.58-1.69.98l-2.49-1a.5.5 0 0 0-.61.22l-2 3.46a.49.49 0 0 0 .12.64L4.57 11c-.04.34-.07.67-.07 1s.03.65.07.97l-2.11 1.66a.49.49 0 0 0-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1.01c.52.4 1.08.74 1.69.99l.38 2.65c.03.24.24.42.49.42h4c.25 0 .46-.18.49-.42l.38-2.65c.61-.25 1.17-.59 1.69-.99l2.49 1.01c.22.08.49 0 .61-.22l2-3.46a.5.5 0 0 0-.12-.64l-2.11-1.66z"/></svg>
+    </button>
+  </header>
+
+  <main id="main">
+    <div id="installHint" class="card hint" hidden>
+      Щоб треки зберігались надійно, додай плеєр на початковий екран:
+      <b>Поділитися</b> → <b>На початковий екран</b>, і далі відкривай його з іконки.
+    </div>
+
+    <section id="setupCard" class="card" hidden>
+      <h2>Підключення папки</h2>
+      <p class="muted">Встав посилання на папку Google Drive з медитаціями (доступ «Усі, хто має посилання»).</p>
+      <input id="setupInput" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://drive.google.com/drive/folders/…">
+      <button id="setupSave" class="btn primary">Зберегти</button>
+      <p id="setupError" class="error" hidden></p>
+    </section>
+
+    <section id="syncCard" class="card" hidden>
+      <button id="syncBtn" class="btn primary wide">Синхронізувати</button>
+      <div id="progress" class="progress" hidden><div id="progressBar"></div></div>
+      <p id="syncStatus" class="status muted"></p>
+    </section>
+
+    <nav id="tabs" class="tabs" hidden></nav>
+    <ul id="trackList" class="tracks"></ul>
+    <p id="emptyMsg" class="muted center" hidden></p>
+  </main>
+
+  <footer id="player" class="player" hidden>
+    <div class="now">
+      <div id="nowTitle" class="now-title"></div>
+      <div id="nowFolder" class="now-folder muted"></div>
+    </div>
+    <input id="seek" type="range" min="0" max="0" step="1" value="0" aria-label="Позиція">
+    <div class="times muted"><span id="curTime">0:00</span><span id="durTime">0:00</span></div>
+    <div class="controls">
+      <button id="backBtn" class="icon-btn big" aria-label="Назад 15 секунд">
+        <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="currentColor" d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/><text x="12" y="16.2" font-size="6.5" text-anchor="middle" fill="currentColor" font-family="-apple-system,sans-serif" font-weight="700">15</text></svg>
+      </button>
+      <button id="playBtn" class="play-btn" aria-label="Відтворити">
+        <svg id="playIcon" viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><path fill="currentColor" d="M8 5v14l11-7z"/></svg>
+        <svg id="pauseIcon" viewBox="0 0 24 24" width="34" height="34" aria-hidden="true" style="display:none"><path fill="currentColor" d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+      </button>
+      <button id="fwdBtn" class="icon-btn big" aria-label="Вперед 15 секунд">
+        <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="currentColor" d="M12 5V1l5 5-5 5V7a6 6 0 1 0 6 6h2a8 8 0 1 1-8-8z"/><text x="12" y="16.2" font-size="6.5" text-anchor="middle" fill="currentColor" font-family="-apple-system,sans-serif" font-weight="700">15</text></svg>
+      </button>
+    </div>
+    <audio id="audio" preload="auto" playsinline></audio>
+  </footer>
+
+  <dialog id="settings" class="sheet">
+    <form method="dialog" class="sheet-head">
+      <h2>Налаштування</h2>
+      <button class="icon-btn" aria-label="Закрити">✕</button>
+    </form>
+    <label class="label" for="folderInput">Посилання на папку Google Drive</label>
+    <input id="folderInput" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <button id="folderSave" class="btn">Зберегти посилання</button>
+    <p id="folderError" class="error" hidden></p>
+
+    <div class="sep"></div>
+    <p class="label">Збережено на телефоні</p>
+    <p id="storageInfo" class="muted">—</p>
+    <button id="clearBtn" class="btn danger">Видалити всі завантажені треки</button>
+    <p class="muted small">Версія 1.0</p>
+  </dialog>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
