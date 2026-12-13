@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = '2.9.2';
+const VERSION = '2.9.4';
 const DRIVE = 'https://www.googleapis.com/drive/v3/files';
 const AUDIO_EXT = /\.(mp3|m4a|aac|wav|mp4|m4b|ogg|oga|opus|flac|aiff?)$/i;
 const IMAGE_EXT = /\.(jpe?g|png|webp|gif|heic|heif)$/i;
@@ -645,15 +645,25 @@ async function clearDownloads() {
 }
 
 /* ================= Відображення ================= */
+const VIEWS = ['audio', 'images', 'settings'];
 function setView(v) {
+  const from = VIEWS.indexOf(state.view), to = VIEWS.indexOf(v);
   state.view = v;
   kvSet('view', v);
-  for (const s of ['audio', 'images', 'settings']) $('view-' + s).hidden = s !== v;
+  for (const s of VIEWS) $('view-' + s).hidden = s !== v;
+  $('tabbar').style.setProperty('--i', String(to));
   document.querySelectorAll('#tabbar .tab').forEach((b) => {
     const on = b.dataset.view === v;
     b.classList.toggle('active', on);
     b.setAttribute('aria-selected', String(on));
   });
+  // Екран в'їжджає з боку вкладки: праворуч — справа, ліворуч — зліва
+  if (from >= 0 && from !== to) {
+    const sec = $('view-' + v), dir = to > from ? 1 : -1;
+    if (FX) sec.style.animation = 'none';                     // CSS-поява не заважає руху вбік
+    if (FX) fx(sec, { opacity: [0, 1], x: [dir * 28, 0] }, { duration: 0.42, ease: EASE })
+      .then(() => { sec.style.removeProperty('transform'); sec.style.removeProperty('opacity'); });
+  }
   $('barTitle').textContent = $('view-' + v).dataset.title;
   window.scrollTo(0, 0);
   renderAll();
@@ -1238,7 +1248,68 @@ $('viewerTrack').addEventListener('scroll', () => {
   const i = Math.round(t.scrollLeft / Math.max(1, t.clientWidth));
   if (i !== viewerIdx) setViewerIdx(i);
 }, { passive: true });
-$('viewerTrack').addEventListener('click', () => $('viewer').classList.toggle('bare'));
+$('viewerTrack').addEventListener('click', () => {
+  if (viewerDragged) { viewerDragged = false; return; }   // після свайпу не перемикаємо кнопки
+  $('viewer').classList.toggle('bare');
+});
+
+/* Закриття зображення свайпом угору або вниз (як у Фото на iPhone):
+   картинка їде за пальцем, тло світлішає; відпустив далеко чи швидко — закривається, інакше повертається. */
+let viewerDragged = false;
+(() => {
+  const viewer = $('viewer'), track = $('viewerTrack');
+  let on = false, x0 = 0, y0 = 0, dy = 0, mode = null, img = null, lastY = 0, lastT = 0, vel = 0;
+  const reset = () => {
+    viewer.classList.remove('dragging');
+    viewer.style.backgroundColor = ''; viewer.style.transition = '';
+    if (img) { img.style.transform = ''; img.style.transition = ''; }
+  };
+  track.addEventListener('touchstart', (e) => {
+    if (e.touches.length > 1) { mode = 'none'; return; }   // два пальці — масштаб, не свайп
+    const t = e.touches[0];
+    on = true; x0 = t.clientX; y0 = t.clientY; dy = 0; mode = null; vel = 0;
+    lastY = t.clientY; lastT = performance.now();
+    img = track.children[viewerIdx] && track.children[viewerIdx].querySelector('img');
+  }, { passive: true });
+  track.addEventListener('touchmove', (e) => {
+    if (!on || mode === 'none' || mode === 'x') return;
+    if (e.touches.length > 1) { mode = 'none'; reset(); return; }
+    const t = e.touches[0], dx = t.clientX - x0;
+    dy = t.clientY - y0;
+    if (!mode) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx) * 1.2) { mode = 'y'; viewer.classList.add('dragging'); }
+      else if (Math.abs(dx) > 10) { mode = 'x'; return; }
+      else return;
+    }
+    e.preventDefault();                                      // вертикальний рух — наш, сторінка не прокручується
+    const now = performance.now();
+    vel = (t.clientY - lastY) / Math.max(1, now - lastT); lastY = t.clientY; lastT = now;
+    const k = Math.min(1, Math.abs(dy) / 420);
+    if (img) img.style.transform = `translate3d(0, ${dy}px, 0) scale(${1 - k * 0.12})`;
+    viewer.style.backgroundColor = `rgba(0, 0, 0, ${1 - k * 0.85})`;
+  }, { passive: false });
+  const end = (e) => {
+    if (!on) return;
+    on = false;
+    if (mode !== 'y') { mode = null; return; }
+    mode = null;
+    viewerDragged = true; setTimeout(() => { viewerDragged = false; }, 350);
+    const close = e.type !== 'touchcancel' && (Math.abs(dy) > 110 || (Math.abs(vel) > 0.6 && Math.sign(vel) === Math.sign(dy)));
+    const dur = close ? 220 : 280;
+    if (img) {
+      img.style.transition = `transform ${dur}ms cubic-bezier(.2, .8, .2, 1)`;
+      img.style.transform = close ? `translate3d(0, ${Math.sign(dy) * innerHeight}px, 0) scale(.88)` : '';
+    }
+    viewer.style.transition = `background-color ${dur}ms ease-out`;
+    viewer.style.backgroundColor = close ? 'rgba(0, 0, 0, 0)' : '';
+    setTimeout(() => {
+      if (close) { viewer.hidden = true; document.body.style.overflow = ''; }
+      reset();
+    }, dur);
+  };
+  track.addEventListener('touchend', end);
+  track.addEventListener('touchcancel', end);
+})();
 $('viewerClose').onclick = closeViewer;
 $('viewerShare').onclick = async () => {
   const im = allImages()[viewerIdx];

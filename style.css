@@ -441,7 +441,8 @@ html[data-theme="ornament"] .size-pick button[aria-checked="true"] { border-colo
 
 /* ============ Перегляд зображень ============ */
 .viewer { position: fixed; inset: 0; z-index: 60; background: #000; animation: fade .3s; }
-.viewer-track { position: absolute; inset: 0; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.viewer-track { position: absolute; inset: 0; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; touch-action: pan-x pinch-zoom; } /* вертикальний свайп — наш: закриття */
+.viewer.dragging .viewer-top { opacity: 0; transition: opacity .15s; }
 .viewer-track::-webkit-scrollbar { display: none; }
 .slide { flex: 0 0 100%; height: 100%; scroll-snap-align: center; display: grid; place-items: center; }
 .slide img { max-width: 100%; max-height: 100%; object-fit: contain; -webkit-user-select: none; -webkit-touch-callout: default; }
@@ -631,5 +632,18 @@ html[data-theme="ornament"] .tabbar { border-color: rgba(188, 159, 118, .22); }
 .tab svg { width: 25px; height: 25px; }
 .tab span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; padding: 0 4px; }
 .tab:active { transform: scale(.94); }
-.tab.active { color: var(--text); background: rgba(255, 255, 255, .1); box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .12); }
-html[data-theme="ornament"] .tab.active { color: #e6cc9c; background: rgba(201, 164, 108, .13); box-shadow: inset 0 0 0 .5px rgba(201, 164, 108, .3); }
+.tab.active { color: var(--text); }
+html[data-theme="ornament"] .tab.active { color: #e6cc9c; }
+.tab svg { transition: transform .35s var(--spring); }
+.tab.active svg { transform: scale(1.06); }
+/* Підкладка активної вкладки плавно перебігає між вкладками (як у перемикачі папок) */
+.tabbar { --i: 0; }
+.tab-thumb {
+  position: absolute; top: 5px; bottom: 5px; left: 5px; width: calc((100% - 10px - 4px) / 3); border-radius: 26px;
+  transform: translateX(calc(var(--i) * (100% + 2px)));
+  transition: transform .45s cubic-bezier(.3, 1.25, .5, 1);   /* легке пружне доведення */
+  background: rgba(255, 255, 255, .1); box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .12);
+  pointer-events: none;
+}
+html[data-theme="ornament"] .tab-thumb { background: rgba(201, 164, 108, .13); box-shadow: inset 0 0 0 .5px rgba(201, 164, 108, .3); }
+@media (prefers-reduced-motion: reduce) { .tab-thumb, .tab svg { transition: none; } }
