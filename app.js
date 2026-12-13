@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = '2.9.5';
+const VERSION = '2.9.7';
 const DRIVE = 'https://www.googleapis.com/drive/v3/files';
 const AUDIO_EXT = /\.(mp3|m4a|aac|wav|mp4|m4b|ogg|oga|opus|flac|aiff?)$/i;
 const IMAGE_EXT = /\.(jpe?g|png|webp|gif|heic|heif)$/i;
@@ -1264,39 +1264,37 @@ let viewerDragged = false;
     viewer.style.backgroundColor = ''; viewer.style.transition = '';
     if (img) { img.style.transform = ''; img.style.transition = ''; img.style.opacity = ''; }
   };
-  track.addEventListener('touchstart', (e) => {
-    if (e.touches.length > 1) { mode = 'none'; return; }   // два пальці — масштаб, не свайп
-    const t = e.touches[0];
-    on = true; x0 = t.clientX; y0 = t.clientY; dy = 0; mode = null; vel = 0;
-    lastY = t.clientY; lastT = performance.now();
+  // Спільна логіка для пальця й мишки
+  const start = (x, y) => {
+    on = true; x0 = x; y0 = y; dy = 0; mode = null; vel = 0;
+    lastY = y; lastT = performance.now();
     img = track.children[viewerIdx] && track.children[viewerIdx].querySelector('img');
-  }, { passive: true });
-  track.addEventListener('touchmove', (e) => {
-    if (!on || mode === 'none' || mode === 'x') return;
-    if (e.touches.length > 1) { mode = 'none'; reset(); return; }
-    const t = e.touches[0], dx = t.clientX - x0;
-    dy = t.clientY - y0;
+  };
+  const move = (x, y) => {                                   // повертає true, якщо рух вертикальний (наш)
+    if (!on || mode === 'none' || mode === 'x') return false;
+    const dx = x - x0;
+    dy = y - y0;
     if (!mode) {
       if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx) * 1.2) { mode = 'y'; viewer.classList.add('dragging'); }
-      else if (Math.abs(dx) > 10) { mode = 'x'; return; }
-      else return;
+      else if (Math.abs(dx) > 10) { mode = 'x'; return false; }
+      else return false;
     }
-    e.preventDefault();                                      // вертикальний рух — наш, сторінка не прокручується
     const now = performance.now();
-    vel = (t.clientY - lastY) / Math.max(1, now - lastT); lastY = t.clientY; lastT = now;
+    vel = (y - lastY) / Math.max(1, now - lastT); lastY = y; lastT = now;
     const k = Math.min(1, Math.abs(dy) / 420);
     if (img) img.style.transform = `translate3d(0, ${dy}px, 0) scale(${1 - k * 0.12})`;
     viewer.style.backgroundColor = `rgba(0, 0, 0, ${1 - k * 0.85})`;
-  }, { passive: false });
-  const end = (e) => {
+    return true;
+  };
+  const finish = (cancelled) => {
     if (!on) return;
     on = false;
     if (mode !== 'y') { mode = null; return; }
     mode = null;
     viewerDragged = true; setTimeout(() => { viewerDragged = false; }, 350);
-    const close = e.type !== 'touchcancel' && (Math.abs(dy) > 110 || (Math.abs(vel) > 0.6 && Math.sign(vel) === Math.sign(dy)));
-    // Закриття — м'яке: картинка неквапом відпливає в бік свайпу, зменшується й тане разом із тлом
-    const dur = close ? 520 : 380;
+    const close = !cancelled && (Math.abs(dy) > 110 || (Math.abs(vel) > 0.6 && Math.sign(vel) === Math.sign(dy)));
+    // Закриття — м'яке: картинка відпливає в бік свайпу, зменшується й тане разом із тлом
+    const dur = close ? 180 : 135;                          // у 1.7 раза швидше за 310/230 — за побажанням
     const ease = 'cubic-bezier(.32, .72, 0, 1)';            // як у системних переходах iOS
     if (img) {
       img.style.transition = close ? `transform ${dur}ms ${ease}, opacity ${dur}ms ease-out` : `transform ${dur}ms ${ease}`;
@@ -1310,8 +1308,29 @@ let viewerDragged = false;
       reset();
     }, dur);
   };
-  track.addEventListener('touchend', end);
-  track.addEventListener('touchcancel', end);
+
+  // Палець (iPhone)
+  track.addEventListener('touchstart', (e) => {
+    if (e.touches.length > 1) { mode = 'none'; return; }   // два пальці — масштаб, не свайп
+    start(e.touches[0].clientX, e.touches[0].clientY);
+  }, { passive: true });
+  track.addEventListener('touchmove', (e) => {
+    if (e.touches.length > 1) { if (mode === 'y') reset(); mode = 'none'; return; }
+    if (move(e.touches[0].clientX, e.touches[0].clientY)) e.preventDefault(); // сторінка не прокручується
+  }, { passive: false });
+  track.addEventListener('touchend', () => finish(false));
+  track.addEventListener('touchcancel', () => finish(true));
+
+  // Мишка (комп'ютер): затиснув на зображенні — потягнув угору/вниз — відпустив
+  track.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    start(e.clientX, e.clientY);
+    const mm = (ev) => { if (move(ev.clientX, ev.clientY)) ev.preventDefault(); };
+    const mu = () => { window.removeEventListener('pointermove', mm); window.removeEventListener('pointerup', mu); finish(false); };
+    window.addEventListener('pointermove', mm);
+    window.addEventListener('pointerup', mu);
+  });
+  track.addEventListener('dragstart', (e) => e.preventDefault());   // не тягнути картинку як файл
 })();
 $('viewerClose').onclick = closeViewer;
 $('viewerShare').onclick = async () => {
