@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = '2.7';
+const VERSION = '2.9';
 const DRIVE = 'https://www.googleapis.com/drive/v3/files';
 const AUDIO_EXT = /\.(mp3|m4a|aac|wav|mp4|m4b|ogg|oga|opus|flac|aiff?)$/i;
 const IMAGE_EXT = /\.(jpe?g|png|webp|gif|heic|heif)$/i;
@@ -488,12 +488,17 @@ async function paintArt(el, t, folderIdx, withImage = true) {
 /* ================= Синхронізація ================= */
 function setSyncing(on) {
   state.syncing = on;
-  $('syncBtn').classList.toggle('spinning', on || !!state.bulk);
+  $('syncNow').classList.toggle('spinning', on);
 }
 
-async function refreshLibrary() {
+/* careful: автоматичне оновлення не видаляє завантажене, якщо список із Диска
+   раптом помітно коротший (збій зв'язку чи неповна відповідь) — краще зайве лишити, ніж стерти */
+async function refreshLibrary({ careful = false } = {}) {
   const lib = await buildLibrary(state.folderId);
   if (!lib.folders.length && !lib.imageGroups.length) throw new Error('У папці не знайдено аудіо чи зображень.');
+  const before = state.library ? state.library.folders.reduce((n, f) => n + f.tracks.length, 0) : 0;
+  const after = lib.folders.reduce((n, f) => n + f.tracks.length, 0);
+  if (careful && before && after < before * 0.8) throw new Error('suspicious-shrink');
   state.library = lib;
   await kvSet('library', lib);
   if (state.tab >= lib.folders.length) state.tab = 0;
@@ -518,10 +523,9 @@ async function sync() {
   try {
     await refreshLibrary();
     for (const im of allImages()) { try { await imageUrl(im); } catch (_) { /* пропускаємо */ } }
+    markSynced();
     renderAll();
     const t = allTracks().length, i = allImages().length;
-    const btn = $('syncBtn');
-    btn.classList.add('done'); setTimeout(() => btn.classList.remove('done'), 1200);
     toast(`Оновлено · ${t} ${tracksWord(t)}${i ? `, ${i} ${plural(i, 'зображення', 'зображення', 'зображень')}` : ''}`, 'ok');
   } catch (e) {
     console.error(e);
@@ -530,6 +534,55 @@ async function sync() {
     setSyncing(false);
   }
 }
+
+/* Тиха автосинхронізація: при відкритті й поверненні в застосунок, не частіше ніж раз на 10 хв.
+   Повідомлення — лише якщо щось змінилось. Помилки мовчки ігноруються (спробуємо наступного разу). */
+const AUTO_SYNC_EVERY = 10 * 60 * 1000;
+function markSynced() {
+  state.lastSync = Date.now();
+  kvSet('lastSync', state.lastSync);
+  renderSyncWhen();
+}
+function renderSyncWhen() {
+  const t = state.lastSync;
+  if (!t) { $('syncWhen').textContent = ''; return; }
+  const d = new Date(t), now = new Date();
+  const hm = d.toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' });
+  $('syncWhen').textContent = d.toDateString() === now.toDateString() ? `сьогодні о ${hm}` : d.toLocaleDateString('uk-UA', { day: 'numeric', month: 'short' }) + ` о ${hm}`;
+}
+async function autoSync() {
+  if (state.syncing || !state.folderId || !apiKey() || !navigator.onLine) return;
+  if (document.visibilityState !== 'visible') return;
+  if (state.lastSync && Date.now() - state.lastSync < AUTO_SYNC_EVERY) return;
+  const ids = (lib) => new Set(lib ? lib.folders.flatMap((f) => f.tracks).map((t) => t.id + ':' + t.modifiedTime) : []);
+  const oldIds = ids(state.library);
+  const oldImgs = new Set(allImages().map((i) => i.id));
+  setSyncing(true);
+  try {
+    await refreshLibrary({ careful: true });
+    for (const im of allImages()) { try { await imageUrl(im); } catch (_) { /* пропускаємо */ } }
+    markSynced();
+    const newIds = ids(state.library);
+    const added = [...newIds].filter((x) => !oldIds.has(x)).length;
+    const removed = [...oldIds].filter((x) => !newIds.has(x)).length;
+    const imgChanged = allImages().some((i) => !oldImgs.has(i.id)) || allImages().length !== oldImgs.size;
+    if (added || removed || imgChanged) {
+      renderAll();
+      if (oldIds.size) {
+        const parts = [];
+        if (added) parts.push(`нових ${added}`);
+        if (removed) parts.push(`прибрано ${removed}`);
+        toast(parts.length ? `Список оновлено · ${parts.join(', ')}` : 'Зображення оновлено', 'ok');
+      }
+    }
+  } catch (e) {
+    console.warn('autoSync', e);
+  } finally {
+    setSyncing(false);
+  }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') autoSync(); });
+window.addEventListener('online', () => autoSync());
 
 async function downloadAll() {
   const b = state.bulk;
@@ -596,10 +649,10 @@ function setView(v) {
   state.view = v;
   kvSet('view', v);
   for (const s of ['audio', 'images', 'settings']) $('view-' + s).hidden = s !== v;
-  document.querySelectorAll('.menu-item').forEach((b) => {
+  document.querySelectorAll('#tabbar .tab').forEach((b) => {
     const on = b.dataset.view === v;
     b.classList.toggle('active', on);
-    b.setAttribute('aria-checked', String(on));
+    b.setAttribute('aria-selected', String(on));
   });
   $('barTitle').textContent = $('view-' + v).dataset.title;
   window.scrollTo(0, 0);
@@ -613,7 +666,8 @@ function renderAll() {
   if (state.view === 'audio') renderAudio();
   else if (state.view === 'images') renderImages();
   else renderSettings();
-  $('syncBtn').disabled = !state.folderId;
+  $('syncNow').disabled = !state.folderId;
+  renderSyncWhen();
 }
 
 function renderCounts() {
@@ -801,20 +855,15 @@ async function renderSettings() {
   } catch (_) { $('storePersist').textContent = '—'; }
 }
 
-/* ================= Меню ================= */
-function toggleMenu(open) {
-  const m = $('menu');
-  const on = open ?? !m.classList.contains('open');
-  m.classList.toggle('open', on);
-  $('menuScrim').hidden = !on;
-  $('menuBtn').setAttribute('aria-expanded', String(on));
-}
-$('menuBtn').onclick = () => toggleMenu();
-$('menuScrim').onclick = () => toggleMenu(false);
-document.querySelectorAll('.menu-item').forEach((b) => { b.onclick = () => { toggleMenu(false); setView(b.dataset.view); }; });
+/* ================= Нижня панель вкладок ================= */
+document.querySelectorAll('#tabbar .tab').forEach((b) => {
+  b.onclick = () => {
+    if (state.view === b.dataset.view) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; } // повторний дотик — нагору
+    setView(b.dataset.view);
+  };
+});
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
-  toggleMenu(false);
   if (!$('viewer').hidden) closeViewer();
   else if ($('player').classList.contains('open')) closePlayer();
 });
@@ -1012,7 +1061,20 @@ function setupMediaSession(t, folderName) {
 
 audio.addEventListener('play', updatePlayUi);
 audio.addEventListener('pause', updatePlayUi);
-audio.addEventListener('ended', updatePlayUi);
+audio.addEventListener('ended', () => { updatePlayUi(); showFinished(true); });
+audio.addEventListener('play', () => showFinished(false));
+/* Медитація завершилась (без повтору): малюнок світлішає і з'являється тихий напис */
+function showFinished(on) {
+  $('player').classList.toggle('finished', on);
+  const d = $('playerDone');
+  if (on) {
+    // напис — по центру місця, де був малюнок
+    const panel = document.querySelector('.player-panel').getBoundingClientRect();
+    const sheet = $('playerSheet').getBoundingClientRect();
+    d.style.setProperty('--done-top', `${Math.max(100, (panel.top - sheet.top) / 2 - 10)}px`);
+  }
+  d.hidden = !on;
+}
 audio.addEventListener('timeupdate', updateTime);
 audio.addEventListener('loadedmetadata', () => {
   updateTime(); updatePositionState();
@@ -1211,7 +1273,7 @@ $('setupSave').onclick = () => saveFolder($('setupInput'));
 $('folderSave').onclick = () => saveFolder($('folderInput'));
 $('dlAllBtn').onclick = downloadAll;
 $('clearBtn').onclick = clearDownloads;
-$('syncBtn').onclick = sync;
+$('syncNow').onclick = sync;
 $('hintClose').onclick = () => { state.hintClosed = true; kvSet('hintClosed', true); $('installHint').hidden = true; };
 
 /* ================= Оформлення ================= */
@@ -1290,6 +1352,7 @@ try { const s = localStorage.getItem('shade'); applyShade(s === null ? SHADE_DEF
     state.durations = (await kvGet('durations')) || {};
     state.tab = (await kvGet('tab')) || 0;
     state.hintClosed = !!(await kvGet('hintClosed'));
+    state.lastSync = (await kvGet('lastSync')) || 0;
     const v = await kvGet('view');
     if (v) state.view = v;
     if (state.library && state.tab >= state.library.folders.length) state.tab = 0;
@@ -1307,4 +1370,5 @@ try { const s = localStorage.getItem('shade'); applyShade(s === null ? SHADE_DEF
   })();
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  setTimeout(autoSync, 1200);   // тихе оновлення списку після запуску
 })();
