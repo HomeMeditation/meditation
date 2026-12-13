@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = '2.6';
+const VERSION = '2.7';
 const DRIVE = 'https://www.googleapis.com/drive/v3/files';
 const AUDIO_EXT = /\.(mp3|m4a|aac|wav|mp4|m4b|ogg|oga|opus|flac|aiff?)$/i;
 const IMAGE_EXT = /\.(jpe?g|png|webp|gif|heic|heif)$/i;
@@ -678,11 +678,15 @@ function trackRow(t, folderName, fi) {
   li.className = 'track';
   li.dataset.id = t.id;
   li.innerHTML = `
-    <div class="art art-sm"><div class="eq"><i></i><i></i><i></i></div></div>
-    <div class="info"><div class="name"></div><div class="meta"></div></div>
+    <div class="art art-sm" aria-hidden="true"><div class="eq"><i></i><i></i><i></i></div></div>
+    <div class="info" role="button" tabindex="0"><div class="name"></div><div class="meta"></div></div>
     <button class="dl" type="button"></button>`;
   li.querySelector('.name').textContent = displayName(t.name);
   li.onclick = () => playTrack(t, folderName, fi);
+  // Для VoiceOver і клавіатури: назва треку — кнопка «слухати»
+  li.querySelector('.info').onkeydown = (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); playTrack(t, folderName, fi); }
+  };
   li.querySelector('.dl').onclick = (e) => {
     e.stopPropagation();
     if (downloads.has(t.id)) cancelDownload(t.id);
@@ -707,6 +711,8 @@ function paintRow(li, t) {
   else if (!isFresh(t)) parts.push('є новіша версія');
   else if (!parts.length) parts.push(fmtBytes(t.size));
   li.querySelector('.meta').textContent = parts.join(' · ');
+  li.querySelector('.info').setAttribute('aria-label',
+    `${displayName(t.name)}, ${parts.join(', ')}${cur ? (audio.paused ? ', на паузі' : ', зараз грає') : ''}`);
 
   const btn = li.querySelector('.dl');
   btn.className = 'dl';
@@ -970,7 +976,13 @@ function renderProgress(c) {
   $('seekFill').style.width = p + '%';
   $('curTime').textContent = fmtTime(c);
   $('remTime').textContent = '−' + fmtTime(d - c);
-  for (const id of ['seek', 'miniSeek']) $(id).setAttribute('aria-valuetext', `${fmtTime(c)} з ${fmtTime(d)}`);
+  for (const id of ['seek', 'miniSeek']) {
+    const el = $(id);
+    el.setAttribute('aria-valuemin', '0');
+    el.setAttribute('aria-valuemax', String(Math.round(d || 0)));
+    el.setAttribute('aria-valuenow', String(Math.round(c)));
+    el.setAttribute('aria-valuetext', `${fmtTime(c)} з ${fmtTime(d)}`);
+  }
 }
 function updateTime() {
   if (!state.current || seeking) return;
@@ -1052,7 +1064,8 @@ function makeScrubber(el, { onStart, onMove, onEnd } = {}) {
   el.addEventListener('click', (e) => e.stopPropagation());
   el.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowLeft') { skip(-15); e.preventDefault(); }
-    if (e.key === 'ArrowRight') { skip(15); e.preventDefault(); }
+    if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { skip(15); e.preventDefault(); }
+    if (e.key === 'ArrowDown') { skip(-15); e.preventDefault(); }
   });
 }
 makeScrubber($('seek'));
@@ -1247,6 +1260,23 @@ function applyShade(v, save) {
   if (save) { try { localStorage.setItem('shade', String(v)); } catch (_) { /* ignore */ } }
 }
 $('shadeRange').addEventListener('input', (e) => applyShade(+e.target.value, true));
+
+/* Розмір тексту: свій вибір не залежить від налаштувань iPhone; «Авто» — як у системі */
+const SIZE_NAMES = { 1: 'Стандартний', 1.12: 'Більший', 1.25: 'Великий', 1.4: 'Найбільший', system: 'Як у iPhone' };
+function applyTextSize(pick, save) {
+  if (!(pick in SIZE_NAMES)) pick = '1';
+  const ts = pick === 'system' ? (window.SYSTEM_TS || 1) : parseFloat(pick);
+  document.documentElement.style.setProperty('--ts', ts.toFixed(3));
+  for (const b of document.querySelectorAll('#sizePick button')) b.setAttribute('aria-checked', String(b.dataset.size === pick));
+  $('sizeName').textContent = SIZE_NAMES[pick];
+  if (save) { try { localStorage.setItem('textSize', pick); } catch (_) { /* ignore */ } }
+  requestAnimationFrame(layoutPlayerArt);
+}
+$('sizePick').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-size]');
+  if (b) applyTextSize(b.dataset.size, true);
+});
+try { applyTextSize(localStorage.getItem('textSize') || '1', false); } catch (_) { applyTextSize('1', false); }
 try { const s = localStorage.getItem('shade'); applyShade(s === null ? SHADE_DEFAULT : +s, false); } catch (_) { applyShade(SHADE_DEFAULT, false); }
 
 /* ================= Старт ================= */

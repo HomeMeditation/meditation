@@ -13,6 +13,15 @@
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
   <link rel="stylesheet" href="style.css">
+  <script>/* Розмір тексту: --ts — множник для всіх шрифтів. За замовчуванням 1 (стандартний, як раніше);
+     у налаштуваннях можна обрати більший або «Авто» — як у iOS (Дисплей → Розмір тексту, стандарт = 17px). */
+  (function () { try { var d = document.documentElement, p = document.createElement('span');
+    p.style.cssText = 'font: -apple-system-body; position: absolute; visibility: hidden';
+    d.appendChild(p); var fs = parseFloat(getComputedStyle(p).fontSize); d.removeChild(p);
+    var sys = (fs && CSS.supports('font', '-apple-system-body')) ? Math.min(1.4, Math.max(0.88, fs / 17)) : 1;
+    window.SYSTEM_TS = sys;
+    var pick = localStorage.getItem('textSize'), ts = pick === 'system' ? sys : (parseFloat(pick) || 1);
+    d.style.setProperty('--ts', ts.toFixed(3)); } catch (e) {} })();</script>
   <script>try { var t = localStorage.getItem('themeV') === '3' ? localStorage.getItem('theme') : 'ornament'; if (t !== 'burgundy' && t !== 'neutral') t = 'ornament'; if (t !== 'burgundy') document.documentElement.dataset.theme = t; var s = localStorage.getItem('shade'); if (s !== null) document.documentElement.style.setProperty('--shade', (s / 100 * .8).toFixed(3)); } catch (e) { document.documentElement.dataset.theme = 'ornament'; }</script>
 </head>
 <body>
@@ -99,6 +108,16 @@
           <div class="slider-head"><span>Затемнення панелей</span><span class="muted" id="shadeVal"></span></div>
           <input class="slider" id="shadeRange" type="range" min="0" max="100" step="1" aria-label="Затемнення панелей">
           <div class="slider-ends"><span>Скло</span><span>Темні</span></div>
+        </div>
+        <div class="row slider-row">
+          <div class="slider-head"><span>Розмір тексту</span><span class="muted" id="sizeName"></span></div>
+          <div class="size-pick" id="sizePick" role="radiogroup" aria-label="Розмір тексту">
+            <button type="button" role="radio" data-size="1" style="--a:15px" aria-label="Стандартний">А</button>
+            <button type="button" role="radio" data-size="1.12" style="--a:18px" aria-label="Більший">А</button>
+            <button type="button" role="radio" data-size="1.25" style="--a:21px" aria-label="Великий">А</button>
+            <button type="button" role="radio" data-size="1.4" style="--a:24px" aria-label="Найбільший">А</button>
+            <button type="button" role="radio" data-size="system" style="--a:14px" aria-label="Як у налаштуваннях iPhone">Авто</button>
+          </div>
         </div>
       </div>
 
