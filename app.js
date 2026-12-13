@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = '2.9.4';
+const VERSION = '2.9.5';
 const DRIVE = 'https://www.googleapis.com/drive/v3/files';
 const AUDIO_EXT = /\.(mp3|m4a|aac|wav|mp4|m4b|ogg|oga|opus|flac|aiff?)$/i;
 const IMAGE_EXT = /\.(jpe?g|png|webp|gif|heic|heif)$/i;
@@ -1262,7 +1262,7 @@ let viewerDragged = false;
   const reset = () => {
     viewer.classList.remove('dragging');
     viewer.style.backgroundColor = ''; viewer.style.transition = '';
-    if (img) { img.style.transform = ''; img.style.transition = ''; }
+    if (img) { img.style.transform = ''; img.style.transition = ''; img.style.opacity = ''; }
   };
   track.addEventListener('touchstart', (e) => {
     if (e.touches.length > 1) { mode = 'none'; return; }   // два пальці — масштаб, не свайп
@@ -1295,10 +1295,13 @@ let viewerDragged = false;
     mode = null;
     viewerDragged = true; setTimeout(() => { viewerDragged = false; }, 350);
     const close = e.type !== 'touchcancel' && (Math.abs(dy) > 110 || (Math.abs(vel) > 0.6 && Math.sign(vel) === Math.sign(dy)));
-    const dur = close ? 220 : 280;
+    // Закриття — м'яке: картинка неквапом відпливає в бік свайпу, зменшується й тане разом із тлом
+    const dur = close ? 520 : 380;
+    const ease = 'cubic-bezier(.32, .72, 0, 1)';            // як у системних переходах iOS
     if (img) {
-      img.style.transition = `transform ${dur}ms cubic-bezier(.2, .8, .2, 1)`;
-      img.style.transform = close ? `translate3d(0, ${Math.sign(dy) * innerHeight}px, 0) scale(.88)` : '';
+      img.style.transition = close ? `transform ${dur}ms ${ease}, opacity ${dur}ms ease-out` : `transform ${dur}ms ${ease}`;
+      img.style.transform = close ? `translate3d(0, ${Math.sign(dy) * innerHeight * 0.45}px, 0) scale(.8)` : '';
+      if (close) img.style.opacity = '0';
     }
     viewer.style.transition = `background-color ${dur}ms ease-out`;
     viewer.style.backgroundColor = close ? 'rgba(0, 0, 0, 0)' : '';
