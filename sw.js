@@ -1,12 +1,13 @@
 // Service Worker: тримає сам плеєр (не аудіо) в кеші, щоб він відкривався без інтернету.
 // Аудіо зберігається окремо в IndexedDB.
-const CACHE = 'meditation-shell-v13';
+const CACHE = 'meditation-shell-v14';
 const SHELL = [
   './',
   './index.html',
   './style.css',
   './app.js',
   './config.js',
+  './vendor/motion.js',
   './manifest.webmanifest',
   './icons/icon-180.png',
   './icons/icon-192.png',

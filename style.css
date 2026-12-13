@@ -515,3 +515,6 @@ main { padding: 0 16px calc(var(--bottom) + 110px); }
 .slider::-moz-range-track { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .18); }
 .slider::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--bar); }
 .slider::-moz-range-thumb { width: 26px; height: 26px; border: 0; border-radius: 50%; background: #fff; }
+
+/* ============ Анімації Motion (клас .fx ставить app.js, коли бібліотека є і «Зменшити рух» вимкнено) ============ */
+.fx .player { transition: none; }

@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = '2.5';
+const VERSION = '2.6';
 const DRIVE = 'https://www.googleapis.com/drive/v3/files';
 const AUDIO_EXT = /\.(mp3|m4a|aac|wav|mp4|m4b|ogg|oga|opus|flac|aiff?)$/i;
 const IMAGE_EXT = /\.(jpe?g|png|webp|gif|heic|heif)$/i;
@@ -103,6 +103,49 @@ function hash(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s
 const displayName = (name) => name.replace(/^\s*\d{1,3}[\s.)_-]+(?=\S)/, '');
 function trackNum(name) { const m = name.match(/^\s*(\d{1,3})\b/); return m ? m[1] : (name.trim()[0] || '♪').toUpperCase(); }
 
+/* ================= Анімації (бібліотека Motion, vendor/motion.js) =================
+   Якщо бібліотека не завантажилась або на телефоні ввімкнено «Зменшити рух»,
+   усе працює як раніше — на звичайних CSS-переходах. */
+const M = window.Motion || null;
+const FX = !!M && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (FX) document.documentElement.classList.add('fx');
+const EASE = [0.22, 1, 0.36, 1];
+const SHEET_SPRING = { type: 'spring', stiffness: 230, damping: 30 }; // м'яко, майже без підстрибування
+
+const settle = (a) => Promise.resolve(a && (a.finished || a)).catch(() => {});
+function fx(el, keyframes, opts) { return FX && el ? settle(M.animate(el, keyframes, opts)) : Promise.resolve(); }
+
+/* Плавно ховає елемент, потім ставить hidden. Якщо його встигли показати знову — нічого не ховає. */
+function fxHide(el, keyframes, opts) {
+  if (!FX || el.hidden) { el.hidden = true; return Promise.resolve(); }
+  if (el._fxAnim) return el._fxDone; // уже ховається
+  const tok = (el._fxTok = (el._fxTok || 0) + 1);
+  const anim = (el._fxAnim = M.animate(el, keyframes, opts));
+  return (el._fxDone = settle(anim).then(() => {
+    if (el._fxTok !== tok) return;
+    el._fxAnim = null;
+    el.hidden = true;
+    el.style.removeProperty('transform'); el.style.removeProperty('opacity');
+  }));
+}
+/* Показує елемент; якщо він саме ховався — зупиняє це */
+function fxShow(el) {
+  el._fxTok = (el._fxTok || 0) + 1;
+  if (el._fxAnim) { el._fxAnim.stop(); el._fxAnim = null; }
+  el.style.removeProperty('transform'); el.style.removeProperty('opacity');
+  el.hidden = false;
+}
+
+/* Рядки списку з'являються по черзі, ніби спливають */
+function revealRows(rows, withMove = true) {
+  if (!FX) return;
+  rows = [...rows].slice(0, 14);
+  if (!rows.length) return;
+  const kf = withMove ? { opacity: [0, 1], y: [12, 0] } : { opacity: [0, 1] };
+  fx(rows, kf, { duration: 0.5, ease: EASE, delay: M.stagger(0.04) })
+    .then(() => rows.forEach((r) => { r.style.removeProperty('transform'); r.style.removeProperty('opacity'); }));
+}
+
 /* ================= Тост і підтвердження ================= */
 let toastTimer;
 function toast(text, kind = '', ms = 2600) {
@@ -118,11 +161,11 @@ function confirmSheet({ title, text, ok }) {
     $('asTitle').textContent = title;
     $('asText').textContent = text;
     $('asOk').textContent = ok;
-    $('actionSheet').hidden = false;
-    $('sheetScrim').hidden = false;
+    fxShow($('actionSheet'));
+    fxShow($('sheetScrim'));
     const done = (v) => {
-      $('actionSheet').hidden = true;
-      $('sheetScrim').hidden = true;
+      fxHide($('actionSheet'), { y: ['0%', '115%'] }, { duration: 0.32, ease: [0.4, 0, 1, 1] });
+      fxHide($('sheetScrim'), { opacity: [1, 0] }, { duration: 0.3 });
       $('asOk').onclick = $('asCancel').onclick = $('sheetScrim').onclick = null;
       resolve(v);
     };
@@ -561,6 +604,9 @@ function setView(v) {
   $('barTitle').textContent = $('view-' + v).dataset.title;
   window.scrollTo(0, 0);
   renderAll();
+  if (v === 'audio') revealRows($('trackList').children);
+  else if (v === 'images') revealRows($('gallery').querySelectorAll('.tile'), false);
+  else revealRows($('view-settings').querySelectorAll('.group'));
 }
 
 function renderAll() {
@@ -611,6 +657,7 @@ function renderAudio() {
       seg.style.setProperty('--i', i);
       seg.querySelectorAll('.seg-btn').forEach((x, j) => { x.classList.toggle('active', j === i); x.setAttribute('aria-selected', String(j === i)); });
       renderTracks();
+      revealRows($('trackList').children);
     };
     seg.appendChild(b);
   });
@@ -820,7 +867,7 @@ function stopPlayback() {
   audio.removeAttribute('src');
   audio.load();
   state.current = null;
-  $('mini').hidden = true;
+  fxHide($('mini'), { y: ['0%', '140%'], opacity: [1, 0] }, { duration: 0.4, ease: [0.4, 0, 1, 1] });
   closePlayer();
   if (state.objectUrl) { URL.revokeObjectURL(state.objectUrl); state.objectUrl = null; }
 }
@@ -875,7 +922,7 @@ function showNowPlaying() {
   const { track: t, folderName, fi } = state.current;
   $('miniTitle').textContent = $('playerTitle').textContent = displayName(t.name);
   $('miniSub').textContent = $('playerSub').textContent = folderName;
-  $('mini').hidden = false;
+  if ($('mini').hidden || $('mini')._fxAnim) fxShow($('mini'));
   paintArt($('miniArt'), t, fi);
   paintArt($('playerArt'), t, fi).then(() => {
     const img = $('playerArt').style.backgroundImage;
@@ -897,8 +944,14 @@ function skip(sec) {
   audio.currentTime = Math.max(0, Math.min(audio.duration || 0, audio.currentTime + sec));
 }
 
+let lastPaused = null;
 function updatePlayUi() {
   const paused = audio.paused;
+  // Значок плей/пауза м'яко «розкривається» при зміні
+  if (lastPaused !== null && lastPaused !== paused) {
+    fx([$('playBtn').querySelector('svg'), $('miniPlay').querySelector('svg')], { scale: [0.6, 1], opacity: [0.4, 1] }, { type: 'spring', stiffness: 420, damping: 22 });
+  }
+  lastPaused = paused;
   const icon = paused ? '#i-play' : '#i-pause';
   $('playBtn').querySelector('use').setAttribute('href', icon);
   $('miniPlay').querySelector('use').setAttribute('href', icon);
@@ -1008,17 +1061,39 @@ makeScrubber($('miniSeek'), {
   onEnd: () => { if (state.current) $('miniSub').textContent = state.current.folderName; },
 });
 
-/* Повноекранний плеєр: відкриття, згортання жестом униз */
-function openPlayer() { $('player').classList.add('open'); $('player').setAttribute('aria-hidden', 'false'); layoutPlayerArt(); }
-function closePlayer() {
+/* Повноекранний плеєр: відкриття, згортання жестом униз.
+   З Motion екран рухається пружиною і продовжує рух з тією швидкістю, з якою його відпустив палець.
+   У спокої (повністю відкритий чи закритий) положення знову задає CSS. */
+const sheetY = FX ? M.motionValue(0) : null;
+if (sheetY) sheetY.on('change', (v) => { $('player').style.transform = `translate3d(0, ${v.toFixed(1)}px, 0)`; });
+function sheetTo(target, velocity = 0, spring = SHEET_SPRING) {
   const p = $('player');
+  M.animate(sheetY, target, {
+    ...spring, velocity,
+    onComplete: () => { if (p.classList.contains('open') === (target === 0)) p.style.transform = ''; },
+  });
+}
+function openPlayer() {
+  const p = $('player');
+  if (FX && !p.style.transform && !p.classList.contains('open')) sheetY.jump(p.offsetHeight); // старт знизу
+  p.classList.add('open');
+  p.setAttribute('aria-hidden', 'false');
+  layoutPlayerArt();
+  if (FX) sheetTo(0);
+}
+function closePlayer(velocity = 0) {
+  const p = $('player');
+  const wasOpen = p.classList.contains('open');
   p.classList.remove('open', 'dragging');
-  p.style.transform = '';
   p.setAttribute('aria-hidden', 'true');
+  if (!FX) { p.style.transform = ''; return; }
+  if (!wasOpen && !p.style.transform) return; // і так закритий
+  if (!p.style.transform) sheetY.jump(0);
+  sheetTo(p.offsetHeight, velocity, { type: 'spring', stiffness: 260, damping: 34 });
 }
 $('miniOpen').onclick = openPlayer;
-$('playerClose').onclick = closePlayer;
-$('playerGrab').onclick = closePlayer;
+$('playerClose').onclick = () => closePlayer();
+$('playerGrab').onclick = () => closePlayer();
 
 /* Повтор треку */
 function setRepeat(on) {
@@ -1034,21 +1109,25 @@ try { const r = localStorage.getItem('repeat'); setRepeat(r === null ? true : r 
   const p = $('player');
   let y0 = null, dy = 0, t0 = 0;
   p.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('input, button, .scrub')) return;
-    y0 = e.clientY; dy = 0; t0 = Date.now();
+    if (e.target.closest('input, button, .scrub') || !p.classList.contains('open')) return;
+    let base = 0;
+    if (FX) { sheetY.stop(); if (p.style.transform) base = sheetY.get(); else sheetY.jump(0); }
+    y0 = e.clientY - base; dy = base; t0 = Date.now();
     p.classList.add('dragging');
   });
   p.addEventListener('pointermove', (e) => {
     if (y0 == null) return;
     dy = Math.max(0, e.clientY - y0);
-    p.style.transform = `translateY(${dy}px)`;
+    if (FX) sheetY.set(dy); else p.style.transform = `translateY(${dy}px)`;
   });
   const end = () => {
     if (y0 == null) return;
-    p.classList.remove('dragging');
-    const fast = dy / Math.max(1, Date.now() - t0) > 0.6;
-    if (dy > 140 || (fast && dy > 40)) closePlayer(); else p.style.transform = '';
     y0 = null;
+    p.classList.remove('dragging');
+    const v = FX ? sheetY.getVelocity() : (dy / Math.max(1, Date.now() - t0)) * 1000; // пікселів за секунду
+    if (dy > 140 || (v > 600 && dy > 40)) closePlayer(FX ? Math.max(0, v) : 0);
+    else if (FX) sheetTo(0, v);
+    else p.style.transform = '';
   };
   p.addEventListener('pointerup', end);
   p.addEventListener('pointercancel', end);
@@ -1066,7 +1145,7 @@ function openViewer(i) {
     s.appendChild(img); track.appendChild(s);
     imageUrl(im).then((u) => { if (u) img.src = u; }).catch(() => {});
   });
-  $('viewer').hidden = false;
+  fxShow($('viewer'));
   $('viewer').classList.remove('bare');
   document.body.style.overflow = 'hidden';
   requestAnimationFrame(() => { track.scrollLeft = i * track.clientWidth; setViewerIdx(i); });
@@ -1075,7 +1154,10 @@ function setViewerIdx(i) {
   viewerIdx = i;
   $('viewerCount').textContent = `${i + 1} з ${allImages().length}`;
 }
-function closeViewer() { $('viewer').hidden = true; document.body.style.overflow = ''; }
+function closeViewer() {
+  document.body.style.overflow = '';
+  fxHide($('viewer'), { opacity: [1, 0] }, { duration: 0.28, ease: 'easeOut' });
+}
 $('viewerTrack').addEventListener('scroll', () => {
   const t = $('viewerTrack');
   const i = Math.round(t.scrollLeft / Math.max(1, t.clientWidth));
