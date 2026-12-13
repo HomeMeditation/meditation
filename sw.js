@@ -1,6 +1,6 @@
 // Service Worker: тримає сам плеєр (не аудіо) в кеші, щоб він відкривався без інтернету.
 // Аудіо зберігається окремо в IndexedDB.
-const CACHE = 'meditation-shell-v19';
+const CACHE = 'meditation-shell-v20';
 const SHELL = [
   './',
   './index.html',
@@ -17,7 +17,10 @@ const SHELL = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // cache: 'reload' — при встановленні нової версії беремо файли з сервера, а не з пам'яті браузера
+  e.waitUntil(caches.open(CACHE)
+    .then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' }))))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -33,7 +36,11 @@ async function networkFirst(req) {
   const cache = await caches.open(CACHE);
   const cached = (await cache.match(req, { ignoreSearch: true })) ||
     (req.mode === 'navigate' ? await cache.match('./index.html') : undefined);
-  const network = fetch(req).then((res) => {
+  // no-cache: браузер перепитує GitHub «чи змінився файл?» (коротка відповідь 304, якщо ні),
+  // інакше GitHub дозволяє 10 хв брати стару копію і оновлення приходить із запізненням
+  // (запит переходу між сторінками не можна копіювати з налаштуваннями — для нього беремо лише адресу)
+  const fresh = req.mode === 'navigate' ? fetch(req.url, { cache: 'no-cache' }) : fetch(req, { cache: 'no-cache' });
+  const network = fresh.then((res) => {
     if (res.ok) cache.put(req, res.clone());
     return res;
   });

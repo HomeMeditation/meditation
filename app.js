@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = '2.9.1';
+const VERSION = '2.9.2';
 const DRIVE = 'https://www.googleapis.com/drive/v3/files';
 const AUDIO_EXT = /\.(mp3|m4a|aac|wav|mp4|m4b|ogg|oga|opus|flac|aiff?)$/i;
 const IMAGE_EXT = /\.(jpe?g|png|webp|gif|heic|heif)$/i;
@@ -690,7 +690,7 @@ function renderAudio() {
   if (!state.folderId) { seg.hidden = true; empty.hidden = true; return; }
   if (!lib || !lib.folders.length) {
     seg.hidden = true; empty.hidden = false;
-    empty.textContent = 'Натисни ⟳ угорі праворуч, щоб отримати список медитацій.';
+    empty.textContent = 'Список медитацій завантажиться сам, щойно зʼявиться інтернет. Або: Налаштування → Оновити зараз.';
     return;
   }
   empty.hidden = true;
@@ -1370,5 +1370,26 @@ try { const s = localStorage.getItem('shade'); applyShade(s === null ? SHADE_DEF
   })();
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  await revealApp();
   setTimeout(autoSync, 1200);   // тихе оновлення списку після запуску
 })();
+
+/* Показати інтерфейс, коли все на місці: шрифт завантажено, а відступи iPhone
+   (виріз/острівець зверху) вже відомі — у застосунку з іконки iOS іноді повідомляє їх із запізненням. */
+async function revealApp() {
+  const done = () => document.documentElement.classList.remove('booting');
+  const safety = setTimeout(done, 1200);       // за будь-яких умов — не довше 1.2 с
+  try {
+    await Promise.race([document.fonts.ready, sleep(500)]);
+    if (navigator.standalone) {
+      const probe = document.createElement('div');
+      probe.style.cssText = 'position:fixed;top:0;height:env(safe-area-inset-top);visibility:hidden';
+      document.body.appendChild(probe);
+      for (let i = 0; i < 20 && probe.offsetHeight === 0; i++) await sleep(25);
+      probe.remove();
+    }
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  } catch (_) { /* показуємо як є */ }
+  clearTimeout(safety);
+  done();
+}
