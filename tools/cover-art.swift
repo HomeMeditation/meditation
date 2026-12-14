@@ -1,5 +1,5 @@
-// Обкладинка для екрана блокування й Dynamic Island: три золоті ноти під спільним ребром на тлі теми.
-// Запуск: swift tools/notes-art.swift public/icons/art-school.png "#3a1017" "#14090b"  (Онікс: art-onyx.png "#262626" "#121212")
+// Обкладинка для екрана блокування й Dynamic Island: золотий знак «Плей» із сяйвом на тлі теми.
+// Запуск: swift tools/cover-art.swift public/icons/art-school.png "#3a1017" "#14090b"  (Онікс: art-onyx.png "#262626" "#121212")
 import Foundation
 import CoreGraphics
 import ImageIO
@@ -23,26 +23,17 @@ ctx.translateBy(x: 0, y: CGFloat(S)); ctx.scaleBy(x: 1, y: -1)
 let bg = CGGradient(colorsSpace: cs, colors: [c0, c1] as CFArray, locations: [0, 1])!
 ctx.drawRadialGradient(bg, startCenter: CGPoint(x: 256, y: 236), startRadius: 0, endCenter: CGPoint(x: 256, y: 256), endRadius: 380, options: [.drawsAfterEndLocation])
 
-// Ноти: три головки, штилі вгору, спільне похиле ребро
+// Знак «Плей»: трикутник із заокругленими кутами, трохи зсунутий праворуч (оптичний центр)
 let path = CGMutablePath()
-let heads: [(CGFloat, CGFloat)] = [(140, 366), (252, 344), (364, 386)]
-let hw: CGFloat = 92, hh: CGFloat = 66, stem: CGFloat = 15
-let beamTop: (CGFloat) -> CGFloat = { x in 132 - (x - 140) * 0.12 }   // ребро трохи піднімається праворуч
-for (x, y) in heads {
-    let t = CGAffineTransform(translationX: x, y: y).rotated(by: -0.38)
-    path.addEllipse(in: CGRect(x: -hw / 2, y: -hh / 2, width: hw, height: hh), transform: t)
-    let sx = x + hw / 2 - stem - 1.5
-    let top = beamTop(sx) + 6   // штиль починається всередині ребра, щоб не стирчав над ним
-    path.addRect(CGRect(x: sx, y: top, width: stem, height: y - top - 6))
-}
-let x0 = heads[0].0 + hw / 2 - stem - 1.5, x1 = heads[2].0 + hw / 2 - 1.5, beam: CGFloat = 40
-path.move(to: CGPoint(x: x0, y: beamTop(x0)))
-path.addLine(to: CGPoint(x: x1, y: beamTop(x1)))
-path.addLine(to: CGPoint(x: x1, y: beamTop(x1) + beam))
-path.addLine(to: CGPoint(x: x0, y: beamTop(x0) + beam))
+let h: CGFloat = 250, w: CGFloat = h * 0.88, cx: CGFloat = 256 + w * 0.08, r: CGFloat = 26
+let a = CGPoint(x: cx - w / 2, y: 256 - h / 2), b = CGPoint(x: cx + w / 2, y: 256), c = CGPoint(x: cx - w / 2, y: 256 + h / 2)
+path.move(to: CGPoint(x: (a.x + c.x) / 2, y: (a.y + c.y) / 2))
+path.addArc(tangent1End: a, tangent2End: b, radius: r)
+path.addArc(tangent1End: b, tangent2End: c, radius: r)
+path.addArc(tangent1End: c, tangent2End: a, radius: r)
 path.closeSubpath()
 
-// Тепле сяйво під нотами
+// Тепле сяйво навколо знака
 ctx.saveGState()
 ctx.setShadow(offset: .zero, blur: 46, color: CGColor(srgbRed: 216 / 255, green: 178 / 255, blue: 106 / 255, alpha: 0.45))
 ctx.addPath(path); ctx.setFillColor(rgb("#d8b26a")); ctx.fillPath()
@@ -52,7 +43,7 @@ ctx.restoreGState()
 ctx.saveGState()
 ctx.addPath(path); ctx.clip()
 let gold = CGGradient(colorsSpace: cs, colors: [rgb("#f0d59c"), rgb("#d8b26a"), rgb("#a8823f")] as CFArray, locations: [0, 0.5, 1])!
-ctx.drawLinearGradient(gold, start: CGPoint(x: 0, y: 110), end: CGPoint(x: 0, y: 420), options: [])
+ctx.drawLinearGradient(gold, start: CGPoint(x: 0, y: 131), end: CGPoint(x: 0, y: 381), options: [])
 ctx.restoreGState()
 
 let img = ctx.makeImage()!

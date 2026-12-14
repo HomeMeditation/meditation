@@ -129,7 +129,7 @@ function updatePositionState() {
 export function setupMediaSession() {
   if (!('mediaSession' in navigator) || !state.current) return;
   const { track: t, folderName } = state.current;
-  // Обкладинка для екрана блокування й Dynamic Island: золоті ноти на тлі теми. iOS фарбує хвилю звуку в Dynamic Island у колір обкладинки, тож вона теж золота
+  // Обкладинка для екрана блокування й Dynamic Island: золотий «Плей» на тлі теми. iOS фарбує хвилю звуку в Dynamic Island у колір обкладинки, тож вона теж золота
   const art = new URL(`${import.meta.env.BASE_URL}icons/${THEMES[state.theme].art}`, location.origin).href;
   navigator.mediaSession.metadata = new MediaMetadata({
     title: displayName(t.name), artist: folderName, album: 'Медитація',
@@ -183,7 +183,17 @@ export function applyShade(v, save) {
   if (save) { try { localStorage.setItem('shade', String(v)); } catch (_) { /* ignore */ } }
   emit();
 }
-try { const s = localStorage.getItem('shade'); applyShade(s === null ? SHADE_DEFAULT : +s, false); } catch (_) { applyShade(SHADE_DEFAULT, false); }
+// Мітка shadeV один раз (після оновлення до 3.2) ставить усім нове затемнення 47% замість старого;
+// далі вибір користувача зберігається як завжди. Той самий ключ перевіряє скрипт в index.html.
+const SHADE_VERSION = '2';
+try {
+  if (localStorage.getItem('shadeV') !== SHADE_VERSION) {
+    localStorage.setItem('shadeV', SHADE_VERSION);
+    localStorage.setItem('shade', String(SHADE_DEFAULT));
+  }
+  const s = localStorage.getItem('shade');
+  applyShade(s === null ? SHADE_DEFAULT : +s, false);
+} catch (_) { applyShade(SHADE_DEFAULT, false); }
 
 /* Розмір тексту: свій вибір не залежить від налаштувань iPhone; «Авто» — як у системі */
 export const SIZES = [['1', 'Стандартний', 15], ['1.12', 'Більший', 18], ['1.25', 'Великий', 21], ['1.4', 'Найбільший', 24], ['system', 'Як у iPhone', 14]];
