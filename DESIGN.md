@@ -63,3 +63,12 @@
 
 Зміни перевіряються локально (`localhost:8123`, розмір iPhone), публікуються лише після схвалення.
 Перед великими змінами — бекап-тег (`backup-vX.Y`).
+
+## Код (з версії 3.0)
+
+React + Motion for React (motion.dev), збирає Vite, публікує GitHub Actions (`.github/workflows/deploy.yml`) після push у main.
+Локально: `npm run dev` → http://localhost:8123/meditation/ (node у `~/.local/node/bin`).
+Структура: `src/core.js` — Google Drive, завантаження, IndexedDB; `src/player.js` — відтворення, екран блокування, оформлення;
+`src/App.jsx` — каркас і нижня панель-«лінза»; `src/screens.jsx` — Аудіо, Зображення, Налаштування; `src/Player.jsx` — міні- і великий плеєр;
+`src/Viewer.jsx` — перегляд зображень. Сховище (IndexedDB `meditation-player`, ключі kv і localStorage) не змінювалось з версії 2.x.
+Повна копія версії 2.9.7 (без React): тег `backup-v2.9.7-vanilla`, гілка `vanilla-v2.9.7`.
