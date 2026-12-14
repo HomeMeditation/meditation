@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import * as C from './core.js';
 import * as P from './player.js';
 import { Icon } from './icons.jsx';
+import * as T from './timer.js';
 import { itemV, textV, listV, spring, SwapIcon, AnimatedNumber, Segmented, ask } from './ui.jsx';
 
 const { state } = C;
@@ -250,6 +251,13 @@ export function Settings() {
         <span className="sync-lbl"><span className={state.syncing ? 'spin' : ''} style={{ display: 'grid' }}><Icon n="sync" className="sync-ic" /></span>Оновити зараз</span>
         <span className="muted">{when}</span>
       </motion.button>
+    </Group>
+
+    <Group label="Таймер" foot="Усі пресети таймера повернуться до початкових: назви, порядок, дзвони й музика. Пресети, створені вручну, буде видалено.">
+      <ActionRow icon="repeat" className="danger" onClick={async () => {
+        if (!await ask('Скинути пресети таймера?', 'Усі зміни в пресетах буде втрачено.', 'Скинути')) return;
+        T.resetAll(); C.toast('Пресети таймера скинуто до початкових', 'ok');
+      }}>Скинути пресети таймера до початкових</ActionRow>
     </Group>
 
     <Group label="Пам'ять">

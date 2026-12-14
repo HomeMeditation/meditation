@@ -151,18 +151,18 @@ export const THEMES = {
   school: { name: 'Школа', meta: '#120a0b', art: 'art-school.png', sw: 'linear-gradient(145deg,#5a1a28,#190d10)' },
   graphite: { name: 'Онікс', meta: '#151515', art: 'art-onyx.png', sw: 'linear-gradient(145deg,#454545,#151515)' },
 };
-// За замовчуванням — «Школа». Мітка themeV переводить на неї один раз
-// тих, у кого вже була збережена інша тема; далі вибір користувача зберігається.
-const THEME_VERSION = '3';
+// За замовчуванням — «Онікс». Мітка themeV один раз (оновлення до 3.3.7) переводить на нього всіх,
+// далі вибір користувача зберігається. Той самий ключ перевіряє скрипт в index.html.
+const THEME_VERSION = '4';
 function savedTheme() {
   try {
     if (localStorage.getItem('themeV') !== THEME_VERSION) {
       localStorage.setItem('themeV', THEME_VERSION);
-      localStorage.setItem('theme', 'school');
+      localStorage.setItem('theme', 'graphite');
     }
     const t = localStorage.getItem('theme');
-    return THEMES[t] ? t : 'school';
-  } catch (_) { return 'school'; }
+    return THEMES[t] ? t : 'graphite';
+  } catch (_) { return 'graphite'; }
 }
 export function applyTheme(name) {
   state.theme = name;
@@ -184,9 +184,9 @@ export function applyShade(v, save) {
   if (save) { try { localStorage.setItem('shade', String(v)); } catch (_) { /* ignore */ } }
   emit();
 }
-// Мітка shadeV один раз (після оновлення до 3.2) ставить усім нове затемнення 47% замість старого;
+// Мітка shadeV один раз (востаннє — оновлення до 3.3.7) ставить усім затемнення 47%;
 // далі вибір користувача зберігається як завжди. Той самий ключ перевіряє скрипт в index.html.
-const SHADE_VERSION = '2';
+const SHADE_VERSION = '3';
 try {
   if (localStorage.getItem('shadeV') !== SHADE_VERSION) {
     localStorage.setItem('shadeV', SHADE_VERSION);

@@ -103,7 +103,7 @@ export function Dialog() {
         <motion.div key="d" className="dialog" role="alertdialog" aria-label={q.title} style={{ x: '-50%', y: '-50%' }}
           initial={{ scale: 0.7 }} animate={{ scale: 1 }} exit={{ scale: 0.6, transition: { duration: 0.16, ease: [0.4, 0, 1, 1] } }} transition={{ type: 'spring', stiffness: 420, damping: 28 }}>
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { duration: 0.2, delay: 0.05 } }} exit={{ opacity: 0, transition: { duration: 0.1 } }}>
-          <h3>{q.title}</h3><p>{q.text}</p>
+          <h3>{q.title}</h3>{q.text && <p>{q.text}</p>}
           <div className="dialog-row">
             <motion.button className="dialog-btn" whileTap={{ scale: 0.95 }} onClick={() => done(false)}>Скасувати</motion.button>
             <motion.button className="dialog-btn danger" whileTap={{ scale: 0.95 }} onClick={() => done(true)}>{q.yes}</motion.button>

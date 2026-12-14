@@ -4,7 +4,7 @@
 // наперед з точністю до мілісекунд, а пауза просто зупиняє цей годинник.
 // Екран під час практики не гасне (Screen Wake Lock), а «темний екран» лишає лише цифри.
 import { useSyncExternalStore } from 'react';
-import { state, allTracks, toast } from './core.js';
+import { state, allTracks, toast, displayName } from './core.js';
 import * as P from './player.js';
 
 /* ================= Звуки ================= */
@@ -19,8 +19,32 @@ export const SOUNDS = {
   hand: 'Дзвоник',
   chimes: 'Вітрові дзвіночки',
   wood: "Дерев'яна рибка",
+  ping: 'Короткий дзвін',
+  triangle: 'Трикутник',
+  drop: 'Кришталева крапля',
+  muted: 'Приглушена чаша',
+  knock: 'Глухий стук',
+  sticks: "Дерев'яні палички",
+  chau: 'Великий гонг',
+  wind: 'Вітровий гонг',
+  thai: 'Тайський гонг',
+  gongS: 'Малий гонг',
+  gongM: 'Приглушений гонг',
 };
-export const START_SOUNDS = { none: 'Тиша', soft: 'Тихий дзвін' };
+// Групи для списку вибору звуку
+export const SOUND_GROUPS = [
+  ['Довгі', ['bowl', 'deep', 'small', 'crystal', 'temple', 'tingsha', 'hand', 'chimes']],
+  ['Гонги', ['gong', 'chau', 'wind', 'thai', 'gongS', 'gongM']],
+  ['Короткі дзвінкі', ['ping', 'triangle', 'drop']],
+  ['Короткі глухі', ['muted', 'knock', 'sticks', 'wood']],
+];
+// Звуки за замовчуванням: початок — тиша без підготовки або храмовий дзвін після неї;
+// проміжні — малий гонг; кінець — глибока чаша
+export const DEFAULT_BELL = 'gongS', DEFAULT_END = 'deep';
+// Звук початку за правилом: без підготовки — тиша, з підготовкою — храмовий дзвін
+export const startFor = (warmup) => (warmup ? 'temple' : 'none');
+// 'auto' (і старий 'soft') — тиша, якщо підготовки немає; храмовий дзвін, якщо підготовка є
+export const startSound = (p) => (p.start === 'auto' || p.start === 'soft' || !p.start ? (p.warmup ? 'temple' : 'none') : p.start);
 
 // Співоча чаша: кілька негармонійних обертонів, кожен — пара трохи розстроєних тонів (звідси «биття», живе тремтіння звуку)
 const VOICES = {
@@ -40,6 +64,28 @@ const VOICES = {
   // Вітрові дзвіночки: кілька нот пентатоніки, що спадають одна за одною
   chimes: { f: 1047, gap: 2.4, parts: [[1, 1, 3.4], [2.76, 0.28, 1.4]], beat: 1, click: 7000, clickGain: 0.3, vol: 0.55, chimes: [1047, 1175, 1319, 1568, 1760, 2093] },
   // Дерев'яна рибка (мокугьо): короткий глухий стук
+  // Короткий дзвінкий удар маленької чаші
+  ping: { f: 1175, gap: 0.6, parts: [[1, 1, 1.1], [2.74, 0.32, 0.55], [5.35, 0.12, 0.3]], beat: 2, click: 5200, vol: 0.7 },
+  // Трикутник: світлий металевий дзвін, затухає за пару секунд
+  triangle: { f: 1640, gap: 0.7, parts: [[1, 1, 2.2], [2.56, 0.5, 1.6], [4.13, 0.35, 1.1], [6.3, 0.2, 0.7]], beat: 3, click: 8000, clickGain: 0.6, vol: 0.42 },
+  // Кришталева крапля: чиста висока нота, коротка
+  drop: { f: 1976, gap: 0.5, parts: [[1, 1, 0.9], [2, 0.08, 0.3]], beat: 0.6, click: 6000, clickGain: 0.2, vol: 0.55 },
+  // Чаша, яку відразу притримали долонею: глухий короткий звук
+  muted: { f: 262, gap: 0.7, parts: [[1, 1, 0.5], [2.71, 0.3, 0.22], [5.1, 0.08, 0.1]], beat: 0.6, click: 1100, clickGain: 1.6, vol: 1.2 },
+  // Глухий м'який стук (як по дерев'яній скриньці)
+  knock: { f: 150, gap: 0.45, parts: [[1, 1, 0.14], [1.9, 0.5, 0.08]], beat: 0, click: 700, clickGain: 3.2, vol: 1.6 },
+  // Дерев'яні палички: сухий високий стук
+  sticks: { f: 1180, gap: 0.35, parts: [[1, 1, 0.07], [2.2, 0.4, 0.04]], beat: 0, click: 2600, clickGain: 2.6, vol: 1.1 },
+  // Великий гонг (тамтам): низький удар, а вищі обертони розквітають уже після нього — характерне «наростання»
+  chau: { f: 58, gap: 7, parts: [[1, 1, 20, 0.02], [1.47, 0.6, 18, 0.1], [2.13, 0.5, 16, 0.35], [2.9, 0.45, 14, 0.6], [3.7, 0.4, 12, 0.9], [4.6, 0.35, 10, 1.2], [5.9, 0.28, 8, 1.4], [7.3, 0.2, 6, 1.6], [9.1, 0.13, 4.5, 1.8]], beat: 1.3, click: 600, clickGain: 1.5, vol: 1.1 },
+  // Вітровий гонг: світлий, мерехтливий шум обертонів
+  wind: { f: 140, gap: 5, parts: [[1, 0.7, 12, 0.02], [2.31, 0.6, 10, 0.2], [3.62, 0.55, 9, 0.4], [5.12, 0.5, 8, 0.6], [6.85, 0.42, 6, 0.8], [8.9, 0.32, 5, 1], [11.3, 0.22, 4, 1.1]], beat: 2.2, click: 2400, vol: 0.7 },
+  // Тайський гонг з виступом: чистий співучий тон і м'який удар калатала
+  thai: { f: 110, gap: 3, parts: [[1, 1, 9], [2, 0.35, 6], [2.98, 0.15, 3.5], [4.1, 0.06, 2]], beat: 0.25, click: 400, clickGain: 2, vol: 1.2 },
+  // Малий гонг: вищий і коротший
+  gongS: { f: 196, gap: 2.5, parts: [[1, 1, 8], [1.58, 0.5, 6], [2.14, 0.4, 5], [2.93, 0.25, 3.5], [3.8, 0.15, 2.4]], beat: 1, click: 1300, swell: 0.03 },
+  // Приглушений гонг: коротко, глухо
+  gongM: { f: 90, gap: 1, parts: [[1, 1, 1.2], [1.52, 0.5, 0.9], [2.1, 0.4, 0.6], [2.7, 0.25, 0.4]], beat: 0.8, click: 700, clickGain: 1.8, vol: 1.3 },
   wood: { f: 430, gap: 0.55, parts: [[1, 1, 0.2], [2.31, 0.45, 0.1], [3.92, 0.2, 0.06]], beat: 0, click: 1700, clickGain: 2.4, vol: 1.3 },
 };
 
@@ -57,13 +103,14 @@ function strikeOnce(ctx, out, sound, when, gain) {
   if (v.double) strikeOnce(ctx, out, { ...v, double: 0 }, when + v.double, gain * 0.8);
   gain *= v.vol || 1;
   const attack = v.swell || 0.006;
-  for (const [ratio, amp, decay] of v.parts) {
+  for (const [ratio, amp, decay, bloom] of v.parts) {
+    const att = bloom || attack;   // обертон може набирати силу повільніше за удар (гонг «розквітає»)
     for (const det of [-v.beat / 2, v.beat / 2]) {
       const o = ctx.createOscillator(), g = ctx.createGain();
       o.type = 'sine';
       o.frequency.value = v.f * ratio + det * ratio;
       g.gain.setValueAtTime(0.0001, when);
-      g.gain.exponentialRampToValueAtTime(gain * amp * 0.16, when + attack);
+      g.gain.exponentialRampToValueAtTime(gain * amp * 0.16, when + att);
       g.gain.exponentialRampToValueAtTime(0.0001, when + decay);
       o.connect(g).connect(out);
       o.start(when); o.stop(when + decay + 0.1);
@@ -99,38 +146,60 @@ export function previewSound(sound, strikes = 1) {
   try {
     if (previewCtx) previewCtx.close();
     previewCtx = new (window.AudioContext || window.webkitAudioContext)();
-    ring(previewCtx, makeOut(previewCtx), sound, Math.min(strikes, 3), previewCtx.currentTime + 0.05, sound === 'soft' ? 0.35 : 0.85);
+    ring(previewCtx, makeOut(previewCtx), sound, Math.min(strikes, 3), previewCtx.currentTime + 0.05, 0.85);
   } catch (_) { /* ignore */ }
 }
 
 /* ================= Пресети ================= */
 const m = (x) => x * 60;
-const b = (at, strikes = 1, sound = 'bowl') => ({ at: m(at), sound, strikes });
-// Перенесено з Insight Timer (Zhada → «Чаша», Shürong → «Глибока чаша», Gong → «Гонг»; вібрацію на старті iPhone у вебі не вміє → тихий дзвін)
+const b = (at, strikes = 1) => ({ at: m(at), sound: DEFAULT_BELL, strikes });
+// Перенесено з Insight Timer: час дзвонів і кількість ударів ті самі; звуки — за правилом школи
+// (початок: тиша / храмовий дзвін після підготовки; проміжні — малий гонг; кінець — глибока чаша)
+// Початкові пресети: такі, як їх налаштовано у версії 3.3.7 (назви, порядок, дзвони, музика).
+// Музика вказана як «папка/назва треку» (не id з Google Drive) і знаходиться в списку плеєра за назвою.
+const S8 = (n) => `8 Скарбів/${n}`, SS = (n) => `Шлях до сили/${n}`, YA = (n) => `Яблуниця/${n}`;
 const DEFAULTS = [
-  ['Дзамбала', 15, 0, 'deep', []],
-  ['Пустой сосуд', 30, 60, 'bowl', [b(10), b(20)]],
-  ['нити', 22, 60, 'bowl', [b(5), b(10), b(15)]],
-  ['Тон', 20, 60, 'bowl', [b(15)]],
-  ['медитация дзен', 12, 0, 'deep', [b(5, 1, 'gong'), b(6, 1, 'gong'), b(11, 1, 'gong')]],
-  ['Любовь выявление', 40, 0, 'bowl', [b(5), b(30)]],
-  ['Любовь уничтожение', 41, 0, 'bowl', [5, 20, 23, 25, 27, 29, 31, 33, 35, 37].map((x) => b(x))],
-  ['Злость выявление', 30, 0, 'bowl', [b(5), b(15)]],
-  ['Злость уничтожение', 55, 0, 'bowl', [5, 20, 25, 40, 50].map((x) => b(x))],
-  ['грусть выявление', 38, 0, 'bowl', [b(15), b(25), b(35)]],
-  ['грусть уничтожение', 70, 60, 'bowl', [b(15), b(30, 2), b(40, 3)]],
-  ['Страх выявление', 30, 0, 'deep', [b(5), b(20)]],
-  ['Страх уничтожение', 65, 0, 'deep', [5, 10, 15, 20, 25, 30, 35].map((x) => b(x))],
-].map(([name, min, warmup, end, bells], i) => ({
-  id: 'p' + (i + 1), name, dur: m(min), warmup, start: 'soft', bells, end: { sound: end, strikes: 1 }, music: null,
+  ['p1', 'Дзамбала', 15, 0, [], S8('Белый Дзамбала'), {
+    musicDays: true, musicByDay: { 1: S8('Белый Дзамбала'), 2: S8('Желтый Дзамбала'), 3: S8('Красный Дзамбала'), 4: S8('Синий Дзамбала'), 5: S8('Чёрный Дзамбала'), 6: 'none', 0: 'none' } }],
+  ['p5', 'Медитация дзен', 12, 0, [b(5), b(6), b(11)], S8('ДЗЕН')],
+  ['p2', 'Пустой сосуд', 30, 60, [b(10), b(20)], SS('Пустой сосуд')],
+  ['p4', 'Тон', 20, 60, [b(15)], SS('ТОН')],
+  ['p3', 'Нити', 22, 60, [b(5), b(10), b(15)], YA('Нитки')],
+  ['p6', 'Любовь выявление', 40, 0, [b(5), b(30)], SS('Сущность Любви')],
+  ['p7', 'Любовь уничтожение', 41, 0, [5, 20, 23, 25, 27, 29, 31, 33, 35, 37].map((x) => b(x)), SS('Сущность Любви')],
+  ['p8', 'Злость выявление', 30, 0, [b(5), b(15)], SS('Сущность Злости')],
+  ['p9', 'Злость уничтожение', 55, 0, [5, 20, 25, 40, 50].map((x) => b(x)), SS('Сущность Злости')],
+  ['p10', 'Грусть выявление', 38, 0, [b(15), b(25), b(35)], SS('Сущность Грусти')],
+  ['p11', 'Грусть уничтожение', 70, 60, [b(15), b(30, 2), b(40, 3)], SS('Сущность Грусти')],
+  ['p12', 'Страх выявление', 30, 0, [b(5), b(20)], SS('Сущность Страха')],
+  ['p13', 'Страх уничтожение', 65, 0, [5, 10, 15, 20, 25, 30, 35].map((x) => b(x)), SS('Сущность Страха')],
+].map(([id, name, min, warmup, bells, music, extra]) => ({
+  id, name, dur: m(min), warmup, start: startFor(warmup), bells, end: { sound: DEFAULT_END, strikes: 1 }, music, ...extra,
 }));
 
 const KEY = 'timerPresets';
 let presets = null;
+const copy = (x) => JSON.parse(JSON.stringify(x));
+// Одноразово (версія 3.3.7): усі збережені пресети замінюються новими початковими
+const PRESETS_V = '3';
 function load() {
-  try { const s = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(s)) return s; } catch (_) { /* ignore */ }
-  return DEFAULTS.map((p) => JSON.parse(JSON.stringify(p)));
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (Array.isArray(s) && localStorage.getItem('timerPresetsV') === PRESETS_V) return s;
+    localStorage.setItem('timerPresetsV', PRESETS_V);
+    localStorage.setItem(KEY, JSON.stringify(DEFAULTS));
+  } catch (_) { /* ignore */ }
+  return copy(DEFAULTS);
 }
+export const hasDefault = (id) => DEFAULTS.some((p) => p.id === id);
+// Повернути один пресет до початкових налаштувань (місце в списку лишається)
+export function resetPreset(id) {
+  const d = DEFAULTS.find((p) => p.id === id); if (!d) return;
+  presets = presets.map((p) => (p.id === id ? copy(d) : p));
+  persist(); publish();
+}
+// Скинути всі пресети: початкові 13 у початковому порядку, створені вручну видаляються
+export function resetAll() { presets = copy(DEFAULTS); persist(); publish(); }
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(presets)); } catch (_) { /* ignore */ } };
 presets = load();
 
@@ -138,12 +207,18 @@ const listeners = new Set();
 let snap = { presets, run: null, editing: null };
 let editing = null;   // пресет, відкритий у редакторі (копія)
 function publish() { snap = { presets, run: run && { ...run }, editing }; listeners.forEach((f) => f()); }
-export function openEditor(p) { editing = JSON.parse(JSON.stringify(p || newPreset())); editing.isNew = !p; publish(); }
+const toId = (v) => { if (!v || v === 'none') return v; const f = findTrack(v); return f ? f.t.id : v; };
+export function openEditor(p) {
+  editing = JSON.parse(JSON.stringify(p || newPreset())); editing.isNew = !p;
+  editing.music = toId(editing.music) || null;   // у початкових пресетах музика записана назвою — для списку вибору потрібен id
+  if (editing.musicByDay) for (const d in editing.musicByDay) editing.musicByDay[d] = toId(editing.musicByDay[d]);
+  publish();
+}
 export function closeEditor() { editing = null; publish(); }
 const subscribe = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 export const useTimer = () => useSyncExternalStore(subscribe, () => snap);
 
-export const newPreset = () => ({ id: 'p' + Date.now().toString(36), name: '', dur: m(20), warmup: 0, start: 'soft', bells: [], end: { sound: 'bowl', strikes: 1 }, music: null });
+export const newPreset = () => ({ id: 'p' + Date.now().toString(36), name: '', dur: m(20), warmup: 0, start: 'none', bells: [], end: { sound: DEFAULT_END, strikes: 1 }, music: null });
 export function savePreset(p) {
   const { isNew, ...rest } = p;
   const clean = { ...rest, name: p.name.trim() || 'Без назви',
@@ -153,19 +228,42 @@ export function savePreset(p) {
   persist(); publish();
 }
 export function deletePreset(id) { presets = presets.filter((x) => x.id !== id); persist(); publish(); }
+export function setOrder(ids) {
+  const by = new Map(presets.map((p) => [p.id, p]));
+  const next = ids.map((id) => by.get(id)).filter(Boolean);
+  presets = [...next, ...presets.filter((p) => !ids.includes(p.id))];
+  persist(); publish();
+}
 export function movePreset(id, dir) {
   const i = presets.findIndex((x) => x.id === id), j = i + dir;
   if (i < 0 || j < 0 || j >= presets.length) return;
   const a = [...presets]; [a[i], a[j]] = [a[j], a[i]]; presets = a; persist(); publish();
 }
+// Назви з macOS бувають у розкладеній формі Unicode («й» = «и» + знак), тож порівнюємо в однаковій формі
+const nfc = (s) => String(s).normalize('NFC');
 export const findTrack = (id) => {
   if (!id || !state.library) return null;
+  const slash = String(id).indexOf('/');   // «папка/назва» з початкових пресетів
+  const folder = slash > 0 ? nfc(id.slice(0, slash)) : null, name = nfc(slash > 0 ? id.slice(slash + 1) : id);
   for (let fi = 0; fi < state.library.folders.length; fi++) {
-    const f = state.library.folders[fi], t = f.tracks.find((x) => x.id === id);
+    const f = state.library.folders[fi];
+    if (folder && nfc(f.name) !== folder) continue;
+    const t = (!folder && f.tracks.find((x) => x.id === id)) || f.tracks.find((x) => nfc(displayName(x.name)) === name);
     if (t) return { t, folder: f.name, fi };
   }
   return null;
 };
+// Музика на сьогодні: якщо в пресеті увімкнено «по днях», грає лише трек цього дня
+// (порожній або 'none' — тиша), а основна музика тоді не діє
+export const DAYS = [[1, 'Понеділок', 'Пн'], [2, 'Вівторок', 'Вт'], [3, 'Середа', 'Ср'], [4, 'Четвер', 'Чт'], [5, "П'ятниця", 'Пт'], [6, 'Субота', 'Сб'], [0, 'Неділя', 'Нд']];
+export function musicFor(p, date = new Date()) {
+  if (p.musicDays && p.musicByDay) {
+    const v = p.musicByDay[date.getDay()];
+    return v && v !== 'none' ? v : null;
+  }
+  if (p.musicDays) return null;
+  return p.music || null;
+}
 export const trackExists = (id) => allTracks().some((t) => t.id === id);
 
 /* ================= Практика ================= */
@@ -194,20 +292,26 @@ async function startPreset(p) {
   const out = makeOut(ctx);
   t0 = ctx.currentTime + 0.15;
   const W = p.warmup || 0, T = p.dur;
-  if (p.start === 'soft') ring(ctx, out, 'bowl', 1, t0 + W, 0.35);
+  const st = startSound(p);
+  if (st !== 'none') ring(ctx, out, st, 1, t0 + W, 0.8);
   for (const x of p.bells) ring(ctx, out, x.sound, x.strikes, t0 + W + x.at, 0.8);
   ring(ctx, out, p.end.sound, p.end.strikes, t0 + W + T, 1);
   run = { preset: p, phase: W ? 'warmup' : 'practice', paused: false, left: W || T, total: T, elapsed: 0, warm: W, dark: false };
   musicStarted = false;
   if (!P.audio.paused) P.audio.pause();   // медитація, що грала, не має накладатися на практику
-  music = findTrack(p.music);
+  const mid = musicFor(p);
+  music = findTrack(mid);
   if (music) {
     // Музику готуємо одразу (поки є дотик пальця — iPhone дозволяє звук лише так), а вмикаємо після підготовки
     try {
       await P.playTrack(music.t, music.folder, music.fi);
       if (state.current && state.current.track.id === music.t.id) { pauseMusic(); P.audio.currentTime = 0; }
+      else {   // трек не вдалося відкрити (не завантажено й немає інтернету) — практика йде без музики, а не з чужим треком
+        music = null;
+        toast('Музика не завантажена на телефон — практика йде без неї', 'err', 4000);
+      }
     } catch (_) { music = null; }
-  } else if (p.music) toast('Музику з цього пресета не знайдено в списку', 'err', 3500);
+  } else if (mid) toast('Музику з цього пресета не знайдено в списку', 'err', 3500);
   keepAwake();
   document.body.style.overflow = 'hidden';
   ctx.onstatechange = () => { if (run && ctx && ctx.state !== 'running' && !run.paused && run.phase !== 'done') pauseRun(); };
