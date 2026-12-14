@@ -67,7 +67,7 @@ function TabBar({ tab, go }) {
   const local = (e) => e.clientX - nav.current.getBoundingClientRect().left;
   const down = (e) => {
     st.current = { down: true, moved: false, x0: e.clientX, id: idAt(local(e)) };
-    nav.current.setPointerCapture(e.pointerId);
+    try { nav.current.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
   };
   const move = (e) => {
     const s = st.current; if (!s.down) return;
