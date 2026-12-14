@@ -32,7 +32,7 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorke
    (виріз/острівець зверху) вже відомі — у застосунку з іконки iOS іноді повідомляє їх із запізненням. */
 async function revealApp() {
   const done = () => document.documentElement.classList.remove('booting');
-  const safety = setTimeout(done, 1200);       // за будь-яких умов — не довше 1.2 с
+  const safety = setTimeout(done, 2000);       // за будь-яких умов — не довше 2 с
   try {
     await Promise.race([document.fonts.ready, C.sleep(500)]);
     if (navigator.standalone) {
@@ -42,6 +42,8 @@ async function revealApp() {
       for (let i = 0; i < 20 && probe.offsetHeight === 0; i++) await C.sleep(25);
       probe.remove();
     }
+    // Чекаємо, поки React справді намалює екран зі списком: інакше інколи на мить було видно саму нижню панель
+    for (let i = 0; i < 60 && !document.querySelector('main.screen .large-title'); i++) await new Promise((r) => requestAnimationFrame(r));
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   } catch (_) { /* показуємо як є */ }
   clearTimeout(safety);
