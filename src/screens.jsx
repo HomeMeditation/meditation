@@ -3,12 +3,13 @@ import { motion, AnimatePresence } from 'motion/react';
 import * as C from './core.js';
 import * as P from './player.js';
 import { Icon } from './icons.jsx';
-import { itemV, listV, rowV, spring, SwapIcon, AnimatedNumber, Segmented, ask } from './ui.jsx';
+import { itemV, textV, listV, spring, SwapIcon, AnimatedNumber, Segmented, ask } from './ui.jsx';
 
 const { state } = C;
+const soft2 = { type: 'spring', stiffness: 120, damping: 24 };
 
 const Title = ({ children, sub }) => (
-  <motion.div variants={itemV} className="large-title">
+  <motion.div variants={textV} className="large-title">
     <h1>{children}</h1>
     <AnimatePresence mode="wait" initial={false}>
       {sub && <motion.p key={sub} className="subtitle" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.18 }}>{sub}</motion.p>}
@@ -44,12 +45,9 @@ export function Audio() {
         <Segmented id="folders" items={lib.folders.map((f) => f.name)} value={fi} onChange={C.setTab} />
       </motion.div>}
       <motion.div variants={itemV}>
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.ul key={fi} className="list glass" variants={listV} initial="hidden" animate="show"
-            exit={{ opacity: 0, transition: { duration: 0.12 } }}>
-            {folder.tracks.map((t) => <TrackRow key={t.id} t={t} folder={folder.name} fi={fi} />)}
-          </motion.ul>
-        </AnimatePresence>
+        <ul className="list glass">
+          {folder.tracks.map((t, i) => <TrackRow key={t.id} t={t} folder={folder.name} fi={fi} i={i} />)}
+        </ul>
       </motion.div>
     </>}
   </>;
@@ -69,7 +67,7 @@ function Setup() {
   );
 }
 
-function TrackRow({ t, folder, fi }) {
+function TrackRow({ t, folder, fi, i }) {
   const have = C.isDownloaded(t), fresh = C.isFresh(t);
   const dl = C.downloads.get(t.id);
   const cur = state.current && state.current.track.id === t.id;
@@ -87,8 +85,8 @@ function TrackRow({ t, folder, fi }) {
     else if (!fresh) C.downloadOne(t);
   };
   return (
-    <motion.li variants={rowV} className={'track' + (cur ? ' playing' : '') + (cur && state.paused ? ' paused' : '') + (!have && !dl ? ' missing' : '')}
-      onClick={play} whileTap={{ scale: 0.985 }} transition={spring}>
+    <motion.li initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ ...soft2, delay: Math.min(i, 12) * 0.025 }} className={'track' + (cur ? ' playing' : '') + (cur && state.paused ? ' paused' : '') + (!have && !dl ? ' missing' : '')}
+      onClick={play} whileTap={{ scale: 0.985 }}>
       <div className="art art-sm" aria-hidden="true">
         <AnimatePresence initial={false} mode="popLayout">
           {cur
@@ -126,7 +124,6 @@ const Ring = ({ pct }) => (
     <motion.circle cx="13" cy="13" r="11.2" className="ring-fg" initial={false} animate={{ pathLength: Math.max(0.02, pct / 100) }} transition={soft2} />
   </svg>
 );
-const soft2 = { type: 'spring', stiffness: 120, damping: 24 };
 
 /* ================= Зображення ================= */
 export function Images({ openViewer }) {
@@ -135,7 +132,7 @@ export function Images({ openViewer }) {
   let idx = 0;
   return <>
     <Title sub={n ? `${n} ${C.imagesWord(n)}` : ''}>Зображення</Title>
-    {!n && <motion.p variants={itemV} className="empty">{state.folderId ? 'Зображень поки немає. Додай папку з ними в Google Drive.' : 'Спершу підключи папку в налаштуваннях.'}</motion.p>}
+    {!n && <motion.p variants={textV} className="empty">{state.folderId ? 'Зображень поки немає. Додай папку з ними в Google Drive.' : 'Спершу підключи папку в налаштуваннях.'}</motion.p>}
     {groups.map((g) => (
       <motion.div key={g.name} variants={itemV}>
         {groups.length > 1 && <h2 className="gal-title">{g.name}</h2>}

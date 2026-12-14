@@ -16,14 +16,20 @@ export const soft = { type: 'spring', stiffness: 220, damping: 26 };
 export const pop = { type: 'spring', stiffness: 500, damping: 22 };
 
 // Екран в'їжджає з боку вкладки, а його вміст з'являється по черзі
+// Без зміни прозорості: на iPhone «скляні» панелі (backdrop-filter) блимають, коли їм або їхнім батькам анімують opacity.
+// Тому екран лише в'їжджає збоку, а блоки злегка підіймаються; новий екран з'являється одразу, без порожньої паузи.
 export const screenV = {
-  hidden: (d) => ({ opacity: 0, x: d * 28 }),
-  show: { opacity: 1, x: 0, transition: { ...soft, staggerChildren: 0.04, delayChildren: 0.03 } },
-  exit: (d) => ({ opacity: 0, x: d * -28, transition: { duration: 0.16 } }),
+  hidden: (d) => ({ x: d * 22 }),
+  show: { x: 0, transition: { type: 'spring', stiffness: 320, damping: 32, staggerChildren: 0.035 } },
 };
 export const itemV = {
-  hidden: { opacity: 0, y: 16, scale: 0.985 },
-  show: { opacity: 1, y: 0, scale: 1, transition: soft },
+  hidden: { y: 12 },
+  show: { y: 0, transition: soft },
+};
+// Текст (не скло) може ще й м'яко проявлятись
+export const textV = {
+  hidden: { opacity: 0, y: 10 },
+  show: { opacity: 1, y: 0, transition: soft },
 };
 // Список: рядки спливають один за одним
 export const listV = { hidden: {}, show: { transition: { staggerChildren: 0.035 } } };

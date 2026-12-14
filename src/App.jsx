@@ -134,7 +134,7 @@ export default function App() {
   const idx = Math.max(0, TABS.findIndex((t) => t[0] === tab));
   const dir = useRef(1);
   const [viewer, setViewer] = useState(null); // { i, from }
-  const sheetY = useMotionValue(typeof window !== 'undefined' ? window.innerHeight : 900);
+  const sheetY = useMotionValue(typeof window !== 'undefined' ? Math.max(window.innerHeight, window.screen ? window.screen.height : 0) : 900);
   const depth = useDepth(sheetY);
 
   const go = (id) => {
@@ -190,11 +190,9 @@ export default function App() {
           <div className="bar-title">{TABS[idx][3]}</div>
         </header>
         <motion.div style={{ y: pageY }}>
-          <AnimatePresence mode="wait" initial={true} custom={dir.current}>
-            {state.ready && <motion.main key={tab} className="screen" custom={dir.current} variants={screenV} initial="hidden" animate="show" exit="exit">
-              <Screen openViewer={(i, from) => setViewer({ i, from })} />
-            </motion.main>}
-          </AnimatePresence>
+          {state.ready && <motion.main key={tab} className="screen" custom={dir.current} variants={screenV} initial="hidden" animate="show">
+            <Screen openViewer={(i, from) => setViewer({ i, from })} />
+          </motion.main>}
         </motion.div>
       </motion.div>
 

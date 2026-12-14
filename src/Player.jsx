@@ -174,18 +174,20 @@ export function Player({ sheetY }) {
   });
 
   // Відкриття й закриття: пружина, що продовжує рух пальця з тією ж швидкістю
+  // Згорнутий плеєр після анімації повністю ховається (gone): у застосунку з іконки iOS у першу мить запуску
+  // повідомляє меншу висоту екрана, і без цього край плеєра міг визирати знизу поверх панелі вкладок.
+  const [gone, setGone] = useState(true);
   useEffect(() => {
-    const H = window.innerHeight;
-    if (open) animate(sheetY, 0, { type: 'spring', stiffness: 230, damping: 30, velocity: drag.current.v || 0 });
-    else animate(sheetY, H, { type: 'spring', stiffness: 260, damping: 34, velocity: Math.max(0, drag.current.v || 0) });
+    const H = Math.max(window.innerHeight, document.documentElement.clientHeight, window.screen ? window.screen.height : 0);
+    if (open) {
+      setGone(false);
+      if (sheetY.get() > H) sheetY.jump(H);
+      animate(sheetY, 0, { type: 'spring', stiffness: 230, damping: 30, velocity: drag.current.v || 0 });
+    } else {
+      animate(sheetY, H, { type: 'spring', stiffness: 260, damping: 34, velocity: Math.max(0, drag.current.v || 0) })
+        .then(() => { if (!state.playerOpen) setGone(true); });
+    }
     drag.current.v = 0;
-  }, [open]);
-  // Згорнутий плеєр завжди точно під нижнім краєм, навіть якщо висота екрана змінилась (поворот, панелі Safari)
-  useEffect(() => {
-    if (open) return;
-    const fit = () => { sheetY.stop(); sheetY.jump(window.innerHeight); };
-    window.addEventListener('resize', fit);
-    return () => window.removeEventListener('resize', fit);
   }, [open]);
 
   // Згортання жестом униз з будь-якого місця, крім кнопок і смужки перемотки
@@ -213,7 +215,7 @@ export function Player({ sheetY }) {
   };
 
   const wall = !!(art && art.url);
-  const cls = 'player' + (open ? ' open' : '') + (wall ? ' wall' : '') + (!state.paused ? ' playing' : '') + (state.finished ? ' finished' : '') + (dragging ? ' dragging' : '');
+  const cls = 'player' + (open ? ' open' : '') + (gone && !open ? ' gone' : '') + (wall ? ' wall' : '') + (!state.paused ? ' playing' : '') + (state.finished ? ' finished' : '') + (dragging ? ' dragging' : '');
   return (
     <motion.div ref={root} className={cls} style={{ y: sheetY }} aria-hidden={!open}
       onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>

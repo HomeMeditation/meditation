@@ -368,7 +368,8 @@ html[data-theme="ornament"] .size-pill { border-color: rgba(201, 164, 108, .55);
     radial-gradient(120% 40% at 50% 110%, rgba(var(--g3), .3) 0%, rgba(var(--g3), 0) 70%),
     linear-gradient(180deg, var(--b0), var(--b2));
 }
-.player:not(.open) { pointer-events: none; }.player-bg {
+.player:not(.open) { pointer-events: none; }
+.player.gone { visibility: hidden; }.player-bg {
   position: absolute; inset: -60px; background-size: cover; background-position: center;
   filter: blur(50px) saturate(140%) brightness(.55); transform: scale(1.1);
   background-color: #2a1a14;
