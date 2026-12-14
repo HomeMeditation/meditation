@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { motion, AnimatePresence, MotionConfig, useMotionValue, useTransform, animate, useVelocity, useSpring } from 'motion/react';
+import { motion, AnimatePresence, MotionConfig, useMotionValue, useTransform, animate, useVelocity, useSpring, useReducedMotion } from 'motion/react';
 import * as C from './core.js';
 import { Icon } from './icons.jsx';
 import { useStore, screenV, spring, Toaster, Dialog } from './ui.jsx';
@@ -14,6 +14,27 @@ const TABS = [['audio', 'Аудіо', 'note', 'Медитація'], ['images', 
    Вкладку можна вибрати дотиком або провести пальцем по панелі: підсвітка-«лінза» їде за пальцем,
    розтягується від швидкості, іконки під нею збільшуються, а при відпусканні вона пружно сідає на вкладку. */
 const lensSpring = { type: 'spring', stiffness: 420, damping: 34 };
+
+/* ---------- Скло «живе» під пальцем (аналог .interactive() з iOS) ----------
+   У місці дотику на склі спалахує м'яке світло й ковзає за пальцем; після відпускання повільно гасне.
+   Світло — окремий шар (::after) всередині скла, тож самому склу прозорість не змінюємо. */
+const LIT = '.glass-btn, .ctl, .tabbar, .mini, .segmented, .opt, .dialog-btn';
+function useGlassLight() {
+  useEffect(() => {
+    let el = null;
+    const at = (e) => { const r = el.getBoundingClientRect(); el.style.setProperty('--lx', `${e.clientX - r.left}px`); el.style.setProperty('--ly', `${e.clientY - r.top}px`); };
+    const down = (e) => { el = e.target.closest && e.target.closest(LIT); if (el) { at(e); el.classList.add('lit'); } };
+    const move = (e) => { if (el) at(e); };
+    const up = () => { if (el) { el.classList.remove('lit'); el = null; } };
+    const o = { capture: true, passive: true };
+    window.addEventListener('pointerdown', down, o); window.addEventListener('pointermove', move, o);
+    window.addEventListener('pointerup', up, o); window.addEventListener('pointercancel', up, o);
+    return () => {
+      window.removeEventListener('pointerdown', down, o); window.removeEventListener('pointermove', move, o);
+      window.removeEventListener('pointerup', up, o); window.removeEventListener('pointercancel', up, o);
+    };
+  }, []);
+}
 
 function TabButton({ id, label, icon, lit, finger, refs, onKey }) {
   const ref = useRef(null);
@@ -42,14 +63,15 @@ function TabBar({ tab, go }) {
   const x = useMotionValue(0), w = useMotionValue(0), finger = useMotionValue(-1000);
   const [drag, setDrag] = useState(false);
   const [hover, setHover] = useState(null);
+  const still = useReducedMotion();   // «Зменшити рух»: лінза не тягнеться й не пружинить, а просто переходить
   const vx = useVelocity(x);
-  const stretch = useSpring(useTransform(vx, (v) => 1 + Math.min(Math.abs(v) / 2600, 0.3)), { stiffness: 500, damping: 30 });
+  const stretch = useSpring(useTransform(vx, (v) => still ? 1 : 1 + Math.min(Math.abs(v) / 2600, 0.3)), { stiffness: 500, damping: 30 });
   const squash = useTransform(stretch, (v) => 1 - (v - 1) * 0.45);
 
   const rect = (id) => { const b = refs.current[id]; return b && { l: b.offsetLeft, w: b.offsetWidth }; };
   const snap = (id, instant) => {
     const r = rect(id); if (!r) return;
-    if (instant) { x.set(r.l); w.set(r.w); } else { animate(x, r.l, lensSpring); animate(w, r.w, lensSpring); }
+    if (instant || still) { x.set(r.l); w.set(r.w); } else { animate(x, r.l, lensSpring); animate(w, r.w, lensSpring); }
   };
   const first = useRef(true);
   useLayoutEffect(() => { snap(tab, first.current); first.current = false; }, [tab]);
@@ -94,7 +116,7 @@ function TabBar({ tab, go }) {
     <nav ref={nav} className="tabbar" role="tablist" aria-label="Розділи" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
       <motion.div className="tab-lens" style={{ x, width: w }}>
         <motion.div className="tab-lens-in" style={{ scaleX: stretch, scaleY: squash }}>
-          <motion.div className={'tab-pill' + (drag ? ' drag' : '')} animate={drag ? { scale: 1.1 } : { scale: 1 }} transition={{ type: 'spring', stiffness: 500, damping: 26 }} />
+          <motion.div className={'tab-pill' + (drag ? ' drag' : '')} animate={drag && !still ? { scale: 1.1 } : { scale: 1 }} transition={{ type: 'spring', stiffness: 500, damping: 26 }} />
         </motion.div>
       </motion.div>
       {TABS.map(([id, label, icon]) => (
@@ -130,6 +152,7 @@ function usePullToSync(enabled, onTrigger) {
 
 export default function App() {
   useStore();
+  useGlassLight();
   const tab = state.view;
   const idx = Math.max(0, TABS.findIndex((t) => t[0] === tab));
   const dir = useRef(1);

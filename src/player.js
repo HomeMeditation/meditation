@@ -129,7 +129,7 @@ function updatePositionState() {
 export function setupMediaSession() {
   if (!('mediaSession' in navigator) || !state.current) return;
   const { track: t, folderName } = state.current;
-  // iOS бере колір Dynamic Island з обкладинки, тому вона — у кольорі оформлення
+  // Обкладинка для екрана блокування й Dynamic Island: золоті ноти на тлі теми. iOS фарбує хвилю звуку в Dynamic Island у колір обкладинки, тож вона теж золота
   const art = new URL(`${import.meta.env.BASE_URL}icons/${THEMES[state.theme].art}`, location.origin).href;
   navigator.mediaSession.metadata = new MediaMetadata({
     title: displayName(t.name), artist: folderName, album: 'Медитація',
@@ -147,28 +147,25 @@ export function setupMediaSession() {
 
 /* ================= Оформлення ================= */
 export const THEMES = {
-  ornament: { name: 'В стилі школи У-ВЕЙ', meta: '#120a0b', art: 'art-ornament.png', sw: 'radial-gradient(circle at 50% 45%,#f7f4ec 0 18%,#bc9f76 19% 30%,#4a1420 31%,#190d10)' },
-  burgundy: { name: 'Гранатова', meta: '#10090b', art: 'art.png', sw: 'linear-gradient(145deg,#7a1e30,#190d10)' },
-  neutral: { name: 'Нейтральна', meta: '#0e0e10', art: 'art-neutral.png', sw: 'linear-gradient(145deg,#77777f,#0e0e10)' },
-  graphite: { name: 'Графіт і золото', meta: '#151618', art: 'art-graphite.png', sw: 'radial-gradient(circle at 50% 45%,#d8b26a 0 24%,#2a2c30 25% 40%,#151618)' },
+  school: { name: 'Школа', meta: '#120a0b', art: 'art-school.png', sw: 'radial-gradient(circle at 50% 45%,#d8b26a 0 24%,#4a1420 25% 40%,#190d10)' },
+  graphite: { name: 'Онікс', meta: '#151515', art: 'art-onyx.png', sw: 'radial-gradient(circle at 50% 45%,#d8b26a 0 24%,#2b2b2b 25% 40%,#151515)' },
 };
-// За замовчуванням — «В стилі школи У-ВЕЙ». Мітка themeV переводить на неї один раз
+// За замовчуванням — «Школа». Мітка themeV переводить на неї один раз
 // тих, у кого вже була збережена інша тема; далі вибір користувача зберігається.
 const THEME_VERSION = '3';
 function savedTheme() {
   try {
     if (localStorage.getItem('themeV') !== THEME_VERSION) {
       localStorage.setItem('themeV', THEME_VERSION);
-      localStorage.setItem('theme', 'ornament');
+      localStorage.setItem('theme', 'school');
     }
     const t = localStorage.getItem('theme');
-    return THEMES[t] ? t : 'ornament';
-  } catch (_) { return 'ornament'; }
+    return THEMES[t] ? t : 'school';
+  } catch (_) { return 'school'; }
 }
 export function applyTheme(name) {
   state.theme = name;
-  if (name !== 'burgundy') document.documentElement.dataset.theme = name;
-  else delete document.documentElement.dataset.theme;
+  document.documentElement.dataset.theme = name;
   try { localStorage.setItem('theme', name); } catch (_) { /* ignore */ }
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.content = THEMES[name].meta;
@@ -178,7 +175,7 @@ export function applyTheme(name) {
 applyTheme(savedTheme());
 
 /* Затемнення панелей: 0 — прозоре скло, 100 — майже суцільні темні */
-export const SHADE_DEFAULT = 65;
+export const SHADE_DEFAULT = 47;
 export function applyShade(v, save) {
   v = Math.max(0, Math.min(100, Math.round(v)));
   state.shade = v;

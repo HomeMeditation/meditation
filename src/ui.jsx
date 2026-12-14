@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { motion, AnimatePresence, animate, useMotionValue, useTransform, useVelocity, useSpring } from 'motion/react';
+import { motion, AnimatePresence, animate, useMotionValue, useTransform, useVelocity, useSpring, useReducedMotion } from 'motion/react';
 import { subscribe, getVersion, setToast } from './core.js';
 import { subscribeTime, getTime, getDuration } from './player.js';
 import { Icon } from './icons.jsx';
@@ -73,8 +73,8 @@ export function Toaster() {
   return (
     <div className="toast-wrap" role="status" aria-live="polite">
       <AnimatePresence>
-        {m && <motion.div key={m.k} className={'toast ' + m.kind} initial={{ opacity: 0, y: -28, scale: 0.92 }} animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: -18, scale: 0.96, transition: { duration: 0.18 } }} transition={spring}>
+        {m && <motion.div key={m.k} className={'toast ' + m.kind} initial={{ y: -90, scale: 0.9 }} animate={{ y: 0, scale: 1 }}
+          exit={{ y: -90, scale: 0.94, transition: { duration: 0.28, ease: [0.4, 0, 1, 1] } }} transition={spring}>
           {m.kind === 'ok' && <svg viewBox="0 0 24 24" className="toast-ic" aria-hidden="true">
             <motion.path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"
               initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.35, delay: 0.12, ease: 'easeOut' }} />
@@ -99,13 +99,16 @@ export function Dialog() {
     <AnimatePresence>
       {q && <>
         <motion.div key="b" className="dialog-back" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => done(false)} />
-        <motion.div key="d" className="dialog glass-strong" role="alertdialog" aria-label={q.title} style={{ x: '-50%', y: '-50%' }}
-          initial={{ opacity: 0, scale: 0.86 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.92, transition: { duration: 0.16 } }} transition={spring}>
+        {/* Скло не згасає прозорістю: воно виростає з меншого розміру (як .materialize в iOS), а текст у ньому проявляється */}
+        <motion.div key="d" className="dialog" role="alertdialog" aria-label={q.title} style={{ x: '-50%', y: '-50%' }}
+          initial={{ scale: 0.7 }} animate={{ scale: 1 }} exit={{ scale: 0.6, transition: { duration: 0.16, ease: [0.4, 0, 1, 1] } }} transition={{ type: 'spring', stiffness: 420, damping: 28 }}>
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { duration: 0.2, delay: 0.05 } }} exit={{ opacity: 0, transition: { duration: 0.1 } }}>
           <h3>{q.title}</h3><p>{q.text}</p>
           <div className="dialog-row">
             <motion.button className="dialog-btn" whileTap={{ scale: 0.95 }} onClick={() => done(false)}>Скасувати</motion.button>
             <motion.button className="dialog-btn danger" whileTap={{ scale: 0.95 }} onClick={() => done(true)}>{q.yes}</motion.button>
           </div>
+          </motion.div>
         </motion.div>
       </>}
     </AnimatePresence>
@@ -121,14 +124,15 @@ export function Segmented({ items, value, onChange }) {
   const x = useMotionValue(0), w = useMotionValue(0);
   const [drag, setDrag] = useState(false);
   const [hover, setHover] = useState(null);
+  const still = useReducedMotion();
   const vx = useVelocity(x);
-  const stretch = useSpring(useTransform(vx, (v) => 1 + Math.min(Math.abs(v) / 2600, 0.3)), { stiffness: 500, damping: 30 });
+  const stretch = useSpring(useTransform(vx, (v) => still ? 1 : 1 + Math.min(Math.abs(v) / 2600, 0.3)), { stiffness: 500, damping: 30 });
   const squash = useTransform(stretch, (v) => 1 - (v - 1) * 0.45);
 
   const rect = (i) => { const b = refs.current[i]; return b && { l: b.offsetLeft, w: b.offsetWidth }; };
   const snap = (i, instant) => {
     const r = rect(i); if (!r) return;
-    if (instant) { x.set(r.l); w.set(r.w); } else { animate(x, r.l, lensSpring); animate(w, r.w, lensSpring); }
+    if (instant || still) { x.set(r.l); w.set(r.w); } else { animate(x, r.l, lensSpring); animate(w, r.w, lensSpring); }
   };
   const first = useRef(true);
   useLayoutEffect(() => { snap(value, first.current); first.current = false; }, [value, items.length]);
@@ -172,7 +176,7 @@ export function Segmented({ items, value, onChange }) {
     <div ref={box} className="segmented" role="tablist" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
       <motion.div className="seg-lens" style={{ x, width: w }}>
         <motion.div className="seg-lens-in" style={{ scaleX: stretch, scaleY: squash }}>
-          <motion.div className={'seg-thumb' + (drag ? ' drag' : '')} animate={drag ? { scale: 1.08 } : { scale: 1 }} transition={{ type: 'spring', stiffness: 500, damping: 26 }} />
+          <motion.div className={'seg-thumb' + (drag ? ' drag' : '')} animate={drag && !still ? { scale: 1.08 } : { scale: 1 }} transition={{ type: 'spring', stiffness: 500, damping: 26 }} />
         </motion.div>
       </motion.div>
       {items.map((name, i) => {

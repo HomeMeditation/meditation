@@ -70,8 +70,8 @@ export function Mini() {
   const { t, d, p } = useProgress();
   return (
     <AnimatePresence>
-      {cur && <motion.div key="mini" className="mini glass" initial={{ y: 120, opacity: 0 }} animate={{ y: 0, opacity: 1 }}
-        exit={{ y: 120, opacity: 0, transition: { duration: 0.3, ease: [0.4, 0, 1, 1] } }} transition={{ type: 'spring', stiffness: 300, damping: 30 }}>
+      {cur && <motion.div key="mini" className="mini glass" initial={{ y: 220 }} animate={{ y: 0 }}
+        exit={{ y: 220, transition: { duration: 0.3, ease: [0.4, 0, 1, 1] } }} transition={{ type: 'spring', stiffness: 300, damping: 30 }}>
         <motion.button className="mini-main" onClick={P.openPlayer} aria-label="Відкрити плеєр" whileTap={{ scale: 0.98 }}>
           <MiniArt t={cur.track} />
           <div className="mini-text">
@@ -222,7 +222,7 @@ export function Player({ sheetY }) {
       <div className="player-bg" ref={bg} style={wall ? { backgroundImage: `url("${art.url}")` } : undefined} />
       <div className="player-inner" ref={inner}>
         <button className="grabber" ref={grab} onClick={P.closePlayer} aria-label="Згорнути"><span /></button>
-        <motion.button className="glass-btn player-x" onClick={P.closePlayer} aria-label="Закрити плеєр" whileTap={{ scale: 0.88 }} transition={spring}><Icon n="x" /></motion.button>
+        <motion.button className="glass-btn player-x" onClick={P.closePlayer} aria-label="Закрити плеєр" whileTap={{ scale: 1.1 }} transition={spring}><Icon n="x" /></motion.button>
         {!wall && cur && <motion.div className="player-art art" animate={{ scale: state.paused ? 0.88 : 1 }} transition={{ type: 'spring', stiffness: 160, damping: 22 }}>
           <span className="num">{C.trackNum(cur.track.name)}</span>
         </motion.div>}
@@ -247,11 +247,11 @@ export function Player({ sheetY }) {
           </div>
           <div className="times"><span>{C.fmtTime(t)}</span><span>−{C.fmtTime(d - t)}</span></div>
           <div className="controls">
-            <motion.button className="ctl" onClick={() => P.skip(-15)} aria-label="Назад 15 секунд" whileTap={{ scale: 0.86, rotate: -18 }} transition={pop}><Icon n="back15" /></motion.button>
-            <motion.button className="ctl ctl-play" onClick={P.togglePlay} aria-label={state.paused ? 'Відтворити' : 'Пауза'} whileTap={{ scale: 0.88 }} transition={pop}>
+            <motion.button className="ctl" onClick={() => P.skip(-15)} aria-label="Назад 15 секунд" whileTap={{ scale: 1.08, rotate: -18 }} transition={pop}><Icon n="back15" /></motion.button>
+            <motion.button className="ctl ctl-play" onClick={P.togglePlay} aria-label={state.paused ? 'Відтворити' : 'Пауза'} whileTap={{ scale: 1.06 }} transition={pop}>
               <SwapIcon n={state.paused ? 'play' : 'pause'} rotate={30} />
             </motion.button>
-            <motion.button className="ctl" onClick={() => P.skip(15)} aria-label="Вперед 15 секунд" whileTap={{ scale: 0.86, rotate: 18 }} transition={pop}><Icon n="fwd15" /></motion.button>
+            <motion.button className="ctl" onClick={() => P.skip(15)} aria-label="Вперед 15 секунд" whileTap={{ scale: 1.08, rotate: 18 }} transition={pop}><Icon n="fwd15" /></motion.button>
           </div>
           <div className="options">
             <motion.button className={'opt' + (state.repeat ? ' on' : '')} aria-pressed={state.repeat} whileTap={{ scale: 0.92 }} transition={spring}

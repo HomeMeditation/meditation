@@ -157,10 +157,10 @@ export function Viewer({ start, from, onClose }) {
       <div className="viewer-track" ref={track} onClick={() => { if (!dragged.current) setBare((b) => !b); }}>
         {imgs.map((im) => <Slide key={im.id} im={im} />)}
       </div>
-      <motion.div className="viewer-top" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={{ ...spring, delay: 0.1 }}>
-        <motion.button className="glass-btn" onClick={share} aria-label="Поділитися або зберегти" whileTap={{ scale: 0.88 }} transition={spring}><Icon n="share" /></motion.button>
+      <motion.div className="viewer-top" initial={{ y: -80 }} animate={{ y: 0 }} transition={{ ...spring, delay: 0.1 }}>
+        <motion.button className="glass-btn" onClick={share} aria-label="Поділитися або зберегти" whileTap={{ scale: 1.1 }} transition={spring}><Icon n="share" /></motion.button>
         <div className="viewer-count">{idx + 1} з {imgs.length}</div>
-        <motion.button className="glass-btn" onClick={close} aria-label="Закрити" whileTap={{ scale: 0.88 }} transition={spring}><Icon n="x" /></motion.button>
+        <motion.button className="glass-btn" onClick={close} aria-label="Закрити" whileTap={{ scale: 1.1 }} transition={spring}><Icon n="x" /></motion.button>
       </motion.div>
     </motion.div>
   );
