@@ -13,11 +13,18 @@ export const subscribeTime = (fn) => {
   timeListeners.add(fn);
   return () => timeListeners.delete(fn);
 };
-const notifyTime = () => timeListeners.forEach((f) => f());
+// Значення запам'ятовуються лише в момент події. На iPhone audio.currentTime при кожному читанні вже трохи інший,
+// а React вимагає, щоб між двома читаннями значення не змінювалось, — інакше перемальовує без кінця й падає.
+let curTime = 0, curDur = 0;
+const notifyTime = () => {
+  curTime = audio.currentTime || 0;
+  curDur = isFinite(audio.duration) ? audio.duration : 0;
+  timeListeners.forEach((f) => f());
+};
 for (const ev of ['timeupdate', 'loadedmetadata', 'seeked', 'emptied', 'durationchange']) audio.addEventListener(ev, notifyTime);
-export const getTime = () => (preview != null ? preview : audio.currentTime);
-export const getDuration = () => (isFinite(audio.duration) ? audio.duration : 0);
-export function setPreview(t) { preview = t; notifyTime(); }
+export const getTime = () => (preview != null ? preview : curTime);
+export const getDuration = () => curDur;
+export function setPreview(t) { preview = t; timeListeners.forEach((f) => f()); }
 
 /* ---------- Розблокування звуку (айфон дозволяє звук лише після дотику) ---------- */
 function silentWav() {

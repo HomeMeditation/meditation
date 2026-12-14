@@ -1,11 +1,28 @@
-import { StrictMode } from 'react';
+import { StrictMode, Component } from 'react';
 import { createRoot } from 'react-dom/client';
 import * as C from './core.js';
 import './player.js';
 import App from './App.jsx';
 import './styles.css';
 
-createRoot(document.getElementById('root')).render(<StrictMode><App /></StrictMode>);
+// Якщо щось несподівано зламається — замість порожнього екрана показуємо кнопку перезапуску (музика тим часом грає далі)
+class Guard extends Component {
+  state = { err: null };
+  static getDerivedStateFromError(err) { return { err }; }
+  componentDidCatch(err) { console.error(err); }
+  render() {
+    if (!this.state.err) return this.props.children;
+    return (
+      <div className="crash">
+        <p>Щось пішло не так.</p>
+        <button className="btn-primary" onClick={() => location.reload()}>Перезапустити</button>
+        <small>{String(this.state.err && this.state.err.message || this.state.err)}</small>
+      </div>
+    );
+  }
+}
+
+createRoot(document.getElementById('root')).render(<StrictMode><Guard><App /></Guard></StrictMode>);
 C.load().then(revealApp);
 
 // Service worker тримає сам застосунок у пам'яті телефону, щоб він відкривався без інтернету
