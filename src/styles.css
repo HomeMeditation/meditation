@@ -165,7 +165,11 @@ svg { width: 22px; height: 22px; flex: none; }
 main { padding: 0 16px calc(var(--tabbar-y) + var(--tabbar-h) + 96px); }
 /* Старт: поки дані, шрифт і відступи iPhone не готові, інтерфейс прихований (видно лише тло) —
    так при запуску нічого не «стрибає». Потім м'яко з'являється. */
-html.booting .bar, html.booting main, html.booting .tabbar, html.booting .mini { opacity: 0; }
+/* Запуск: інтерфейс закриває суцільна шторка кольору тла, яка потім плавно зникає.
+   Самому інтерфейсу прозорість не анімуємо — на iPhone «скло» (backdrop-filter) від цього блимає. */
+html::after { content: ''; position: fixed; inset: 0; z-index: 9999; background: var(--b2); pointer-events: none;
+  opacity: 0; visibility: hidden; transition: opacity .35s ease, visibility 0s linear .35s; }
+html.booting::after { opacity: 1; visibility: visible; transition: none; }
 .bar, main, .tabbar { transition: opacity .3s var(--ease); }
 @keyframes viewIn { from { opacity: 0; transform: translateY(8px); } }
 @keyframes fade { from { opacity: 0; } }

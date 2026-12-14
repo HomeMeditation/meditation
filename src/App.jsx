@@ -134,6 +134,8 @@ export default function App() {
   const idx = Math.max(0, TABS.findIndex((t) => t[0] === tab));
   const dir = useRef(1);
   const [viewer, setViewer] = useState(null); // { i, from }
+  const booted = useRef(false); // перший екран при запуску з'являється без в'їзду збоку
+  useEffect(() => { if (state.ready) { const id = setTimeout(() => { booted.current = true; }, 300); return () => clearTimeout(id); } }, [state.ready]);
   const sheetY = useMotionValue(typeof window !== 'undefined' ? Math.max(window.innerHeight, window.screen ? window.screen.height : 0) : 900);
   const depth = useDepth(sheetY);
 
@@ -190,7 +192,7 @@ export default function App() {
           <div className="bar-title">{TABS[idx][3]}</div>
         </header>
         <motion.div style={{ y: pageY }}>
-          {state.ready && <motion.main key={tab} className="screen" custom={dir.current} variants={screenV} initial="hidden" animate="show">
+          {state.ready && <motion.main key={tab} className="screen" custom={dir.current} variants={screenV} initial={booted.current ? 'hidden' : false} animate="show">
             <Screen openViewer={(i, from) => setViewer({ i, from })} />
           </motion.main>}
         </motion.div>
