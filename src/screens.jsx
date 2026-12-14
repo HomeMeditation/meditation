@@ -144,15 +144,20 @@ export function Images({ openViewer }) {
   </>;
 }
 
+// Плитки спокійно проявляються одна за одною, без пружини й масштабу (раніше це виглядало як тремтіння)
+const tileV = {
+  hidden: { opacity: 0, y: 6 },
+  show: { opacity: 1, y: 0, transition: { duration: 0.32, ease: [0.25, 0.1, 0.25, 1] } },
+};
 function Tile({ im, onOpen }) {
   const [url, setUrl] = useState(() => C.cachedImageUrl(im));
   const [loaded, setLoaded] = useState(false);
   useEffect(() => { let on = true; C.imageUrl(im).then((u) => on && setUrl(u)).catch(() => {}); return () => { on = false; }; }, [im.id, im.modifiedTime]);
   return (
-    <motion.button variants={{ hidden: { opacity: 0, scale: 0.94 }, show: { opacity: 1, scale: 1, transition: soft2 } }}
+    <motion.button variants={tileV}
       className={'tile' + (!loaded && url !== null ? ' loading' : '')} aria-label={im.name}
-      whileTap={{ scale: 0.95 }} transition={spring} onClick={(e) => onOpen(e.currentTarget.querySelector('img'))}>
-      {url && <img src={url} alt={im.name} className={loaded ? 'loaded' : ''} onLoad={() => setLoaded(true)} draggable={false} />}
+      whileTap={{ scale: 0.96, transition: { duration: 0.12 } }} onClick={(e) => onOpen(e.currentTarget.querySelector('img'))}>
+      {url && <img src={url} alt={im.name} className={loaded ? 'loaded' : ''} ref={(el) => { if (el && el.complete && el.naturalWidth && !loaded) setLoaded(true); }} onLoad={() => setLoaded(true)} draggable={false} />}
     </motion.button>
   );
 }
