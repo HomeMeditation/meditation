@@ -867,3 +867,5 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; z-inde
 }
 .dark-time small { font-size: 15px; letter-spacing: 0; }
 .dark-hint { position: absolute; bottom: calc(var(--bottom) + 30px); left: 0; right: 0; margin: 0; text-align: center; font-size: 14px; color: rgba(255, 255, 255, .3); }
+.bell-row .pick.snd { flex: 1; min-width: 0; text-overflow: ellipsis; }
+.pr-mus { margin-top: 2px; color: rgba(var(--gold), .9); }

@@ -30,7 +30,7 @@ export function TimerScreen() {
           <Icon n="plus" /><span>Новий пресет</span>
         </motion.button>
       </div>
-      <p className="group-foot">Дотик до пресета починає практику. Олівець — змінити дзвони, час і музику.</p>
+      <p className="group-foot">Дотик до пресета відкриває таймер, відлік починається кнопкою ▶. Олівець — змінити дзвони, час і музику.</p>
     </motion.div>
   </>;
 }
@@ -41,10 +41,10 @@ function PresetRow({ p }) {
   if (p.warmup) parts.push(`підготовка ${p.warmup >= 60 ? p.warmup / 60 + ' хв' : p.warmup + ' с'}`);
   const mn = p.music && musicName(p.music);
   return (
-    <motion.li className="track preset" whileTap={{ scale: 0.985 }} onClick={() => T.startPreset(p)}>
+    <motion.li className="track preset" whileTap={{ scale: 0.985 }} onClick={() => T.openPreset(p)}>
       <div className="art art-sm" aria-hidden="true"><Icon n={mn ? 'note' : 'timer'} /></div>
-      <div className="info" role="button" tabIndex={0} aria-label={`${p.name}, ${parts.join(', ')}. Почати`}
-        onKeyDown={(e) => { if (e.key === 'Enter') T.startPreset(p); }}>
+      <div className="info" role="button" tabIndex={0} aria-label={`${p.name}, ${parts.join(', ')}`}
+        onKeyDown={(e) => { if (e.key === 'Enter') T.openPreset(p); }}>
         <div className="name">{p.name}</div>
         <div className="meta">{parts.join(' · ')}{mn && <> · <span className="mus">♪ {mn}</span></>}</div>
       </div>
@@ -148,7 +148,7 @@ function EditorSheet({ init }) {
                 <motion.div key={i} className={'row bell-row' + (late ? ' late' : '')} layout="position"
                   initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={spring}>
                   <Sel label="Хвилина" className="min" value={late ? '' : b.at} onChange={(v) => setBell(i, 'at', +v)} opts={late ? [['', 'після кінця'], ...minuteOpts] : minuteOpts} />
-                  <Sel label="Звук" value={b.sound} onChange={(v) => setBell(i, 'sound', v)} opts={sounds} />
+                  <Sel label="Звук" className="snd" value={b.sound} onChange={(v) => setBell(i, 'sound', v)} opts={sounds} />
                   <Sel label="Удари" value={b.strikes} onChange={(v) => setBell(i, 'strikes', +v)} opts={STRIKES.map(([v]) => [v, '×' + v])} />
                   <Listen sound={b.sound} strikes={b.strikes} />
                   <motion.button type="button" className="bell-x" aria-label="Прибрати дзвін" whileTap={{ scale: 0.85 }}
@@ -201,6 +201,12 @@ function EditorSheet({ init }) {
 }
 
 /* ================= Практика ================= */
+const readyInfo = (p) => {
+  const a = [T.fmtMin(p.dur)];
+  if (p.bells.length) a.push(`${p.bells.length} ${bellsWord(p.bells.length)}`);
+  if (p.warmup) a.push(`підготовка ${p.warmup >= 60 ? p.warmup / 60 + ' хв' : p.warmup + ' с'}`);
+  return a.join(' · ');
+};
 const R = 128, LEN = 2 * Math.PI * R;
 export function Practice() {
   const { run } = T.useTimer();
@@ -208,7 +214,7 @@ export function Practice() {
 }
 
 function PracticeView({ run }) {
-  const p = run.preset, done = run.phase === 'done', warm = run.phase === 'warmup';
+  const p = run.preset, done = run.phase === 'done', warm = run.phase === 'warmup', ready = run.phase === 'ready';
   const frac = warm ? 0 : run.elapsed / run.total;
   const mn = p.music && musicName(p.music);
   const finish = () => T.stopRun();
@@ -217,7 +223,8 @@ function PracticeView({ run }) {
       initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={sheet}>
       <div className="pr-top">
         <h2 className="pr-name">{p.name}</h2>
-        <p className="pr-phase">{done ? 'Практику завершено' : run.paused ? 'Пауза' : warm ? 'Підготовка' : mn ? `♪ ${mn}` : T.fmtMin(run.total)}</p>
+        <p className="pr-phase">{done ? 'Практику завершено' : run.paused ? 'Пауза' : warm ? 'Підготовка' : ready ? readyInfo(p) : mn ? `♪ ${mn}` : T.fmtMin(run.total)}</p>
+        {ready && mn && <p className="pr-phase pr-mus">♪ {mn}</p>}
       </div>
 
       <div className="pr-dial">
@@ -227,13 +234,13 @@ function PracticeView({ run }) {
             animate={{ strokeDashoffset: LEN * (1 - frac) }} transition={{ duration: 0.3, ease: 'linear' }} />
           {p.bells.map((b, i) => {
             const a = (b.at / run.total) * 2 * Math.PI - Math.PI / 2;
-            const passed = !warm && run.elapsed >= b.at;
+            const passed = !warm && !ready && run.elapsed >= b.at;
             return <circle key={i} cx={150 + R * Math.cos(a)} cy={150 + R * Math.sin(a)} r={b.strikes > 1 ? 5.5 : 4.2} className={'pr-tick' + (passed ? ' on' : '')} />;
           })}
         </svg>
         <div className="pr-time" role="timer" aria-live="off">
           {done ? <span className="pr-done"><Icon n="check" /></span> : T.fmtClock(run.left)}
-          {!done && <small>{run.nextBell != null ? `дзвін через ${T.fmtClock(run.nextBell)}` : warm ? 'до початку' : 'до кінця'}</small>}
+          {!done && <small>{ready ? 'натисніть ▶, щоб почати' : run.nextBell != null ? `дзвін через ${T.fmtClock(run.nextBell)}` : warm ? 'до початку' : 'до кінця'}</small>}
         </div>
       </div>
 
@@ -242,6 +249,11 @@ function PracticeView({ run }) {
             <div className="orn-rule" />
             <p>Дякую за практику</p>
             <motion.button className="btn-primary" whileTap={{ scale: 0.97 }} onClick={finish}>Готово</motion.button>
+          </div>
+        : ready ? <div className="pr-ctl">
+            <motion.button className="glass-btn pr-side" aria-label="Змінити пресет" whileTap={{ scale: 1.1 }} onClick={() => { T.stopRun(true); T.openEditor(p); }}><Icon n="edit" /><span>Змінити</span></motion.button>
+            <motion.button className="ctl ctl-play" aria-label="Почати" whileTap={{ scale: 1.06 }} onClick={T.beginRun}><Icon n="play" /></motion.button>
+            <motion.button className="glass-btn pr-side" aria-label="Закрити" whileTap={{ scale: 1.1 }} onClick={() => T.stopRun(true)}><Icon n="x" /><span>Закрити</span></motion.button>
           </div>
         : <div className="pr-ctl">
             <motion.button className="glass-btn pr-side" aria-label="Темний екран" whileTap={{ scale: 1.1 }} onClick={() => T.setDark(true)}><Icon n="moon" /><span>Темно</span></motion.button>

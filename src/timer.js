@@ -11,7 +11,14 @@ import * as P from './player.js';
 export const SOUNDS = {
   bowl: 'Чаша',
   deep: 'Глибока чаша',
+  small: 'Мала чаша',
+  crystal: 'Кришталева чаша',
   gong: 'Гонг',
+  temple: 'Храмовий дзвін',
+  tingsha: 'Тінгша',
+  hand: 'Дзвоник',
+  chimes: 'Вітрові дзвіночки',
+  wood: "Дерев'яна рибка",
 };
 export const START_SOUNDS = { none: 'Тиша', soft: 'Тихий дзвін' };
 
@@ -20,10 +27,35 @@ const VOICES = {
   bowl: { f: 288, gap: 2.4, parts: [[1, 1, 11], [2.71, 0.42, 7], [5.12, 0.2, 4], [8.21, 0.08, 2.4]], beat: 0.7, click: 2600 },
   deep: { f: 176, gap: 3.2, parts: [[1, 1, 16], [2.76, 0.5, 10], [5.4, 0.22, 5.5], [8.9, 0.09, 3]], beat: 0.45, click: 1700 },
   gong: { f: 96, gap: 3.6, parts: [[1, 1, 13], [1.52, 0.55, 10], [2.03, 0.42, 8], [2.67, 0.3, 6], [3.21, 0.22, 4.5], [4.12, 0.12, 3]], beat: 0.9, click: 900, swell: 0.07 },
+  // Невелика тибетська чаша: вищий, коротший, світліший звук
+  small: { f: 523, gap: 1.8, parts: [[1, 1, 7], [2.78, 0.38, 4.5], [5.3, 0.16, 2.5]], beat: 1.1, click: 3600, vol: 0.8 },
+  // Кришталева чаша: майже чистий тон, що довго тане; торкання м'яке
+  crystal: { f: 432, gap: 3, parts: [[1, 1, 20], [2, 0.05, 6], [3, 0.025, 3]], beat: 0.3, click: 4200, clickGain: 0.25, swell: 0.04 },
+  // Японський храмовий дзвін (бонсьо): дуже низький, з довгим гулом
+  temple: { f: 64, gap: 6, parts: [[1, 1, 24], [2.02, 0.6, 17], [2.92, 0.36, 11], [4.13, 0.26, 7.5], [5.45, 0.15, 5], [6.84, 0.08, 3]], beat: 0.35, click: 480, swell: 0.02, vol: 1.35 },
+  // Тінгша: дві маленькі тарілочки, що дзвенять одна об одну
+  tingsha: { f: 2480, gap: 1.6, parts: [[1, 1, 5], [1.007, 0.8, 5], [2.62, 0.18, 1.8]], beat: 4, click: 6500, clickGain: 0.5, double: 0.022, vol: 0.45 },
+  // Ручний дзвоник
+  hand: { f: 880, gap: 0.9, parts: [[1, 1, 3.6], [2.4, 0.5, 2], [3.9, 0.3, 1.3], [5.6, 0.15, 0.8]], beat: 1.5, click: 5200, vol: 0.6 },
+  // Вітрові дзвіночки: кілька нот пентатоніки, що спадають одна за одною
+  chimes: { f: 1047, gap: 2.4, parts: [[1, 1, 3.4], [2.76, 0.28, 1.4]], beat: 1, click: 7000, clickGain: 0.3, vol: 0.55, chimes: [1047, 1175, 1319, 1568, 1760, 2093] },
+  // Дерев'яна рибка (мокугьо): короткий глухий стук
+  wood: { f: 430, gap: 0.55, parts: [[1, 1, 0.2], [2.31, 0.45, 0.1], [3.92, 0.2, 0.06]], beat: 0, click: 1700, clickGain: 2.4, vol: 1.3 },
 };
 
 function strikeOnce(ctx, out, sound, when, gain) {
-  const v = VOICES[sound] || VOICES.bowl;
+  const v = typeof sound === 'string' ? (VOICES[sound] || VOICES.bowl) : sound;
+  if (v.chimes) {   // дзвіночки: 7 нот у випадковому порядку, з легким розкидом у часі й силі
+    let t = when;
+    for (let k = 0; k < 7; k++) {
+      const f = v.chimes[Math.floor(Math.random() * v.chimes.length)];
+      strikeOnce(ctx, out, { ...v, f, chimes: null }, t, gain * (0.55 + Math.random() * 0.45));
+      t += 0.16 + Math.random() * 0.28;
+    }
+    return;
+  }
+  if (v.double) strikeOnce(ctx, out, { ...v, double: 0 }, when + v.double, gain * 0.8);
+  gain *= v.vol || 1;
   const attack = v.swell || 0.006;
   for (const [ratio, amp, decay] of v.parts) {
     for (const det of [-v.beat / 2, v.beat / 2]) {
@@ -41,7 +73,7 @@ function strikeOnce(ctx, out, sound, when, gain) {
   const len = Math.floor(ctx.sampleRate * 0.05), buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
   for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3;
   const n = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), ng = ctx.createGain();
-  n.buffer = buf; bp.type = 'bandpass'; bp.frequency.value = v.click; bp.Q.value = 1.2; ng.gain.value = gain * 0.12;
+  n.buffer = buf; bp.type = 'bandpass'; bp.frequency.value = v.click; bp.Q.value = 1.2; ng.gain.value = gain * 0.12 * (v.clickGain || 1);
   n.connect(bp).connect(ng).connect(out); n.start(when);
 }
 // Дзвін з кількома ударами; повертає тривалість звучання (секунди)
@@ -137,7 +169,7 @@ export const findTrack = (id) => {
 export const trackExists = (id) => allTracks().some((t) => t.id === id);
 
 /* ================= Практика ================= */
-// run: { preset, phase: 'warmup'|'practice'|'done', paused, left, total, nextBell, dark }
+// run: { preset, phase: 'ready'|'warmup'|'practice'|'done', paused, left, total, nextBell, dark }
 let run = null, ctx = null, t0 = 0, tick = null, wake = null, music = null, musicStarted = false;
 
 async function keepAwake() {
@@ -145,8 +177,18 @@ async function keepAwake() {
 }
 document.addEventListener('visibilitychange', () => { if (run && run.phase !== 'done' && document.visibilityState === 'visible') keepAwake(); });
 
-export async function startPreset(p) {
+// Дотик до пресета лише відкриває екран практики; відлік починається кнопкою «Почати»
+export function openPreset(p) {
   stopRun(true);
+  run = { preset: p, phase: 'ready', paused: false, left: p.dur, total: p.dur, elapsed: 0, warm: p.warmup || 0, dark: false, nextBell: null };
+  document.body.style.overflow = 'hidden';
+  publish();
+}
+export function beginRun() { if (run && run.phase === 'ready') startPreset(run.preset); }
+
+async function startPreset(p) {
+  if (tick) { clearInterval(tick); tick = null; }
+  if (ctx) { ctx.close().catch(() => {}); ctx = null; }
   playbackSession();
   ctx = new (window.AudioContext || window.webkitAudioContext)();
   const out = makeOut(ctx);
@@ -163,7 +205,7 @@ export async function startPreset(p) {
     // Музику готуємо одразу (поки є дотик пальця — iPhone дозволяє звук лише так), а вмикаємо після підготовки
     try {
       await P.playTrack(music.t, music.folder, music.fi);
-      if (state.current && state.current.track.id === music.t.id) { P.audio.pause(); P.audio.currentTime = 0; }
+      if (state.current && state.current.track.id === music.t.id) { pauseMusic(); P.audio.currentTime = 0; }
     } catch (_) { music = null; }
   } else if (p.music) toast('Музику з цього пресета не знайдено в списку', 'err', 3500);
   keepAwake();
@@ -182,9 +224,10 @@ function update() {
     if (music && !musicStarted) { musicStarted = true; P.audio.currentTime = 0; P.audio.play().catch(() => {}); }
   } else if (run.phase !== 'done') {
     run.phase = 'done'; run.elapsed = T; run.left = 0; run.dark = false;
-    if (music && state.current && state.current.track.id === music.t.id) P.audio.pause();   // музику накриває кінцевий дзвін
+    if (music && state.current && state.current.track.id === music.t.id) pauseMusic();   // музику накриває кінцевий дзвін
     if (wake) { wake.release().catch(() => {}); wake = null; }
   }
+  if (run.paused && music && musicStarted) pauseMusic();   // на паузі музика мовчить, хай що
   const nb = run.phase === 'practice' ? run.preset.bells.find((x) => x.at > run.elapsed) : null;
   run.nextBell = nb ? nb.at - run.elapsed : null;
   publish();
@@ -194,7 +237,7 @@ export function pauseRun() {
   if (!run || run.phase === 'done' || run.paused) return;
   run.paused = true;
   if (ctx && ctx.state === 'running') ctx.suspend();
-  if (musicStarted && !P.audio.paused) P.audio.pause();
+  if (music) pauseMusic();
   publish();
 }
 export function resumeRun() {
@@ -205,6 +248,18 @@ export function resumeRun() {
   keepAwake();
   publish();
 }
+// Музика й таймер завжди разом: пауза/відтворення з Dynamic Island чи екрана блокування керує й таймером
+let selfPause = false;
+const pauseMusic = () => { if (!P.audio.paused) { selfPause = true; P.audio.pause(); selfPause = false; } };
+P.audio.addEventListener('play', () => {
+  if (!run || !music || !state.current || state.current.track.id !== music.t.id) return;
+  if (run.phase === 'warmup' || run.phase === 'done' || !musicStarted) pauseMusic();
+  else if (run.paused) resumeRun();
+});
+P.audio.addEventListener('pause', () => {
+  if (selfPause || !run || !music || !musicStarted || run.phase !== 'practice' || run.paused) return;
+  pauseRun();
+});
 export function setDark(on) { if (run) { run.dark = on; publish(); } }
 // Завершити: дзвони, що ще не пролунали, скасовуються; кінцевий, якщо вже звучить, — дозвучить
 export function stopRun(silent) {
@@ -214,8 +269,8 @@ export function stopRun(silent) {
     if (run && run.phase === 'done' && !silent) setTimeout(() => c.close().catch(() => {}), 15000);
     else c.close().catch(() => {});
   }
-  if (music && state.current && state.current.track.id === music.t.id) P.stopPlayback();
-  music = null; musicStarted = false;
+  const m = music; music = null; musicStarted = false;
+  if (m && state.current && state.current.track.id === m.t.id) P.stopPlayback();
   if (wake) { wake.release().catch(() => {}); wake = null; }
   document.body.style.overflow = '';
   run = null;
