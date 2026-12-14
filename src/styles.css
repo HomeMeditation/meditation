@@ -496,25 +496,16 @@ html.booting::after { opacity: 1; visibility: visible; transition: none; }
 /* ================= Візуальний апгрейд (v2.8) ================= */
 :root { --gold: 201, 164, 108; }              /* тонкі золоті деталі; в нейтральній темі — сріблясті */
 
-/* Орнаментальна лінія: лінія — ромб — лінія */
+/* Тонка золота лінія під «Дякую за практику»: найяскравіша в центрі, згасає до країв */
 .orn-rule {
   width: 132px; height: 10px; margin-top: 10px;
-  background:
-    linear-gradient(90deg, rgba(var(--gold), 0), rgba(var(--gold), .6)) left center / 58px 1px no-repeat,
-    linear-gradient(90deg, rgba(var(--gold), .6), rgba(var(--gold), 0)) right center / 58px 1px no-repeat;
-  position: relative;
-}
-.orn-rule::after {
-  content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px;
-  border: 1px solid rgba(var(--gold), .8); transform: translate(-50%, -50%) rotate(45deg);
+  background: linear-gradient(90deg, rgba(var(--gold), 0), rgba(var(--gold), .65) 50%, rgba(var(--gold), 0)) center / 100% 1px no-repeat;
 }
 .large-title h1::after {
   content: ""; display: block; width: 132px; height: 10px; margin-top: 8px;
   background:
     linear-gradient(90deg, rgba(var(--gold), .65), rgba(var(--gold), .15) 70%, rgba(var(--gold), 0)) left center / 100% 1px no-repeat;
 }
-.group-label { display: flex; align-items: center; gap: 8px; }
-.group-label::before { content: ""; width: 5px; height: 5px; flex: none; border: 1px solid rgba(var(--gold), .75); transform: rotate(45deg); }
 
 /* Тонке «паперове» зерно на тлі — прибирає пластиковість градієнтів */
 .bg::after, .player::after {

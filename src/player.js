@@ -148,8 +148,8 @@ export function setupMediaSession() {
 
 /* ================= Оформлення ================= */
 export const THEMES = {
-  school: { name: 'Школа', meta: '#120a0b', art: 'art-school.png', sw: 'radial-gradient(circle at 50% 45%,#d8b26a 0 24%,#4a1420 25% 40%,#190d10)' },
-  graphite: { name: 'Онікс', meta: '#151515', art: 'art-onyx.png', sw: 'radial-gradient(circle at 50% 45%,#d8b26a 0 24%,#2b2b2b 25% 40%,#151515)' },
+  school: { name: 'Школа', meta: '#120a0b', art: 'art-school.png', sw: 'linear-gradient(145deg,#5a1a28,#190d10)' },
+  graphite: { name: 'Онікс', meta: '#151515', art: 'art-onyx.png', sw: 'linear-gradient(145deg,#454545,#151515)' },
 };
 // За замовчуванням — «Школа». Мітка themeV переводить на неї один раз
 // тих, у кого вже була збережена інша тема; далі вибір користувача зберігається.

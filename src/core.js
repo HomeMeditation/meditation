@@ -3,7 +3,7 @@
 // тож завантажені треки й налаштування переходять у нову версію без змін.
 import { API_KEY, PROXY_URL } from './config.js';
 
-export const VERSION = '3.2.2';
+export const VERSION = '3.2.3';
 const DRIVE = 'https://www.googleapis.com/drive/v3/files';
 const AUDIO_EXT = /\.(mp3|m4a|aac|wav|mp4|m4b|ogg|oga|opus|flac|aiff?)$/i;
 const IMAGE_EXT = /\.(jpe?g|png|webp|gif|heic|heif)$/i;
