@@ -1,5 +1,5 @@
 // Відтворення: один <audio> на весь застосунок, екран блокування (Media Session), повтор, оформлення.
-import { state, emit, toast, blobGet, isDownloaded, preflight, ensureDownloaded, saveDuration, displayName } from './core.js';
+import { state, emit, toast, blobGet, isDownloaded, preflight, ensureDownloaded, saveDuration, displayName, VERSION } from './core.js';
 
 export const audio = document.createElement('audio');
 audio.preload = 'auto';
@@ -130,7 +130,8 @@ export function setupMediaSession() {
   if (!('mediaSession' in navigator) || !state.current) return;
   const { track: t, folderName } = state.current;
   // Обкладинка для екрана блокування й Dynamic Island: золотий «Плей» на тлі теми. iOS фарбує хвилю звуку в Dynamic Island у колір обкладинки, тож вона теж золота
-  const art = new URL(`${import.meta.env.BASE_URL}icons/${THEMES[state.theme].art}`, location.origin).href;
+  // ?v= — номер версії в адресі: iOS запам'ятовує обкладинку за адресою, і без цього показує стару картинку
+  const art = new URL(`${import.meta.env.BASE_URL}icons/${THEMES[state.theme].art}?v=${VERSION}`, location.origin).href;
   navigator.mediaSession.metadata = new MediaMetadata({
     title: displayName(t.name), artist: folderName, album: 'Медитація',
     artwork: [{ src: art, sizes: '512x512', type: 'image/png' }],
