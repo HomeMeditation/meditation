@@ -21,6 +21,13 @@ const P = {
   repeat: <g {...S} strokeWidth="1.7"><path d="M17 3.5l3 3-3 3" /><path d="M4 11.5v-1a4 4 0 0 1 4-4h12" /><path d="M7 20.5l-3-3 3-3" /><path d="M20 12.5v1a4 4 0 0 1-4 4H4" /></g>,
   stop: <rect x="9" y="9" width="6" height="6" rx="1.2" fill="currentColor" />,
   alert: <g {...S} strokeWidth="2"><path d="M12 7.5v6" /><path d="M12 17.2v.1" /></g>,
+  timer: <g {...S} strokeWidth="1.7"><circle cx="12" cy="13.2" r="7.6" /><path d="M12 9v4.4l2.8 1.8" /><path d="M9.6 2.8h4.8M12 2.8v2.8" /></g>,
+  moon: <path d="M19.2 14.6A7.8 7.8 0 0 1 9.4 4.8a7.8 7.8 0 1 0 9.8 9.8z" {...S} strokeWidth="1.7" />,
+  edit: <g {...S} strokeWidth="1.7"><path d="M4.5 19.5l1-4.2L15.8 5a2 2 0 0 1 2.8 0l.4.4a2 2 0 0 1 0 2.8L8.7 18.5z" /><path d="M13.8 7l3.2 3.2" /></g>,
+  plus: <path d="M12 5.5v13M5.5 12h13" {...S} strokeWidth="1.9" />,
+  bell: <g {...S} strokeWidth="1.7"><path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 1.5H5z" /><path d="M10.2 20.2a2 2 0 0 0 3.6 0" /></g>,
+  up: <path d="M7 14.5l5-5 5 5" {...S} strokeWidth="1.8" />,
+  chev: <path d="M9.5 6.5l5.5 5.5-5.5 5.5" {...S} strokeWidth="1.8" />,
 };
 
 export const Icon = ({ n, className, style }) => (

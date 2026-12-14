@@ -793,3 +793,77 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; z-inde
   .list.glass::before, .group.glass::before, .card.glass::before { background: rgba(var(--lg-rim), .5); }
   .glass, .mini, .tabbar, .segmented, .glass-btn, .toast, .dialog { --shade: .75; }
 }
+
+/* ================= Версія 3.3: таймер ================= */
+.track.preset .art { display: grid; place-items: center; color: rgb(var(--gold)); }
+.track.preset .art svg { width: 24px; height: 24px; }
+.track.preset .mus { color: rgba(var(--gold), .9); }
+.track.preset .dl svg { width: 22px; height: 22px; }
+.row.action > svg { width: 22px; height: 22px; flex: none; }
+
+/* Редактор пресета: суцільне тло теми (не скло), виїжджає знизу */
+.editor, .practice {
+  position: fixed; inset: 0; z-index: 55; overflow: hidden; display: flex; flex-direction: column;
+  background: var(--bg-paint);
+}
+.editor-bar {
+  flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: calc(var(--top) + 10px) 8px 10px; border-bottom: .5px solid var(--sep);
+}
+.ed-title { font-weight: 600; font-size: calc(17px * var(--ts, 1)); }
+.ed-btn { padding: 8px 10px; font-size: calc(17px * var(--ts, 1)); color: var(--text2); }
+.ed-btn.strong { color: var(--accent); font-weight: 600; }
+.editor-body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 16px 16px calc(var(--bottom) + 40px); overscroll-behavior: contain; }
+.editor-body .group-label:first-child { margin-top: 0; }
+
+/* Вибір значення: рідний список iPhone (колесо), виглядає як підсвічений текст */
+.pick {
+  -webkit-appearance: none; appearance: none; border: 0; font: inherit; color: var(--text);
+  background: rgba(255, 255, 255, .07); border-radius: 9px; padding: 6px 10px; max-width: 100%;
+  font-size: calc(16px * var(--ts, 1)); text-align: center; text-align-last: center;
+}
+.pick:focus { outline: none; box-shadow: 0 0 0 1px rgba(var(--gold), .6); }
+.pick.wide { width: 100%; text-align: left; text-align-last: left; padding: 10px 12px; }
+.picks { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.bell-row { gap: 6px; padding: 9px 10px 9px 16px; overflow: hidden; }
+.bell-row .pick.min { min-width: 74px; }
+.bell-row.late .pick.min { color: var(--danger); }
+.listen, .bell-x { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; color: rgba(var(--gold), .95); }
+.listen svg, .bell-x svg { width: 20px; height: 20px; }
+.bell-x { color: var(--text3); margin-left: auto; }
+.row.kv .muted { font-size: calc(15px * var(--ts, 1)); }
+
+/* Практика */
+.practice { align-items: center; padding: calc(var(--top) + 26px) 20px calc(var(--bottom) + 28px); }
+.pr-top { text-align: center; }
+.pr-name { margin: 0; font-family: var(--serif); font-size: calc(32px * var(--ts, 1)); font-weight: 600; line-height: 1.1; }
+.pr-phase { margin: 6px 0 0; color: var(--text2); font-size: calc(15px * var(--ts, 1)); min-height: 1.3em; }
+.pr-dial { position: relative; width: min(82vw, 330px); aspect-ratio: 1; margin: auto 0; }
+.pr-dial svg { width: 100%; height: 100%; overflow: visible; }
+.pr-track { fill: none; stroke: rgba(255, 255, 255, .08); stroke-width: 3; }
+.pr-arc { fill: none; stroke: rgb(var(--gold)); stroke-width: 3; stroke-linecap: round; filter: drop-shadow(0 0 6px rgba(var(--gold), .45)); }
+.pr-tick { fill: var(--b1); stroke: rgba(var(--gold), .55); stroke-width: 1.5; }
+.pr-tick.on { fill: rgb(var(--gold)); stroke: none; }
+.pr-time {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  font-size: calc(64px * var(--ts, 1)); font-weight: 200; letter-spacing: -1px; font-variant-numeric: tabular-nums;
+}
+.pr-time small { margin-top: 4px; font-size: calc(15px * var(--ts, 1)); font-weight: 400; letter-spacing: 0; color: var(--text2); }
+.pr-done { display: grid; width: 64px; height: 64px; color: rgb(var(--gold)); }
+.pr-done svg { width: 64px; height: 64px; }
+.pr-ctl { display: flex; align-items: center; justify-content: center; gap: 34px; }
+.pr-side { width: 58px; height: 58px; position: relative; }
+.pr-side svg { width: 24px; height: 24px; }
+.pr-side span { position: absolute; top: 100%; margin-top: 7px; font-size: calc(12px * var(--ts, 1)); color: var(--text2); white-space: nowrap; }
+.pr-end { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; }
+.pr-end p { margin: 4px 0 18px; font-family: var(--serif); font-size: calc(22px * var(--ts, 1)); color: var(--text2); }
+.pr-end .btn-primary { width: min(100%, 320px); }
+
+/* Темний екран: лише тьмяні цифри на чорному */
+.dark { position: fixed; inset: 0; z-index: 90; background: #000; display: grid; place-items: center; cursor: pointer; }
+.dark-time {
+  display: flex; flex-direction: column; align-items: center;
+  font-size: 72px; font-weight: 200; letter-spacing: -1px; font-variant-numeric: tabular-nums; color: rgba(255, 255, 255, .34);
+}
+.dark-time small { font-size: 15px; letter-spacing: 0; }
+.dark-hint { position: absolute; bottom: calc(var(--bottom) + 30px); left: 0; right: 0; margin: 0; text-align: center; font-size: 14px; color: rgba(255, 255, 255, .3); }

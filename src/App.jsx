@@ -6,9 +6,10 @@ import { useStore, screenV, spring, Toaster, Dialog } from './ui.jsx';
 import { Audio, Images, Settings } from './screens.jsx';
 import { Mini, Player, useDepth } from './Player.jsx';
 import { Viewer } from './Viewer.jsx';
+import { TimerScreen, PresetEditor, Practice } from './Timer.jsx';
 
 const { state } = C;
-const TABS = [['audio', 'Аудіо', 'note', 'Медитація'], ['images', 'Зображення', 'photo', 'Зображення'], ['settings', 'Налаштування', 'gear', 'Налаштування']];
+const TABS = [['audio', 'Аудіо', 'note', 'Медитація'], ['timer', 'Таймер', 'timer', 'Таймер'], ['images', 'Зображення', 'photo', 'Зображення'], ['settings', 'Налаштування', 'gear', 'Налаштування']];
 
 /* ---------- Нижня панель ----------
    Вкладку можна вибрати дотиком або провести пальцем по панелі: підсвітка-«лінза» їде за пальцем,
@@ -186,7 +187,7 @@ export default function App() {
   const ptrScale = useTransform(pull, [0, 70, 90], [0.6, 1, 1.12]);
   const pageY = useTransform(pull, (v) => v * 0.35);
 
-  const Screen = [Audio, Images, Settings][idx];
+  const Screen = [Audio, TimerScreen, Images, Settings][idx];
   return (
     <MotionConfig reducedMotion="user">
       <div className="bg" aria-hidden="true" />
@@ -221,6 +222,8 @@ export default function App() {
       <AnimatePresence>
         {viewer && <Viewer key="viewer" start={viewer.i} from={viewer.from} onClose={() => setViewer(null)} />}
       </AnimatePresence>
+      <PresetEditor />
+      <Practice />
       <Toaster />
       <Dialog />
     </MotionConfig>
