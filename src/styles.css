@@ -40,6 +40,24 @@ html[data-theme="neutral"] {
   --surface: 40, 40, 44;
   --art-bg: #2a2a2e;
 }
+/* Тема «Графіт і золото»: як у комуналці (графітова основа, тепле світло вгорі), але акцент золотий замість помаранчевого */
+html[data-theme="graphite"] {
+  --text: rgba(237, 237, 238, .95);
+  --text2: rgba(214, 214, 218, .64);
+  --text3: rgba(180, 181, 186, .55);
+  --accent: #d8b26a; --accent-hi: #f0d59c; --accent-lo: #a8823f; --accent-ink: #1c1406; --a-rgb: 216, 178, 106;
+  --warm: #b8904a;
+  --g1: 216, 178, 106; --g1a: .2; --g3: 60, 62, 68; --g3a: .5;
+  --b0: #1c1d20; --b1: #151618; --b2: #0f1012;
+  --surface: 30, 31, 34;
+  --art-bg: #1e1f22;
+  --bar: #d8b26a;
+  --gold: 216, 178, 106;
+}
+html[data-theme="graphite"] .btn-primary { background: #d8b26a; color: #1c1406; }
+html[data-theme="graphite"] .scrub-fill { background: linear-gradient(90deg, #a8823f, #f0d59c); }
+html[data-theme="graphite"] .dl { color: rgba(216, 178, 106, .8); }
+html[data-theme="graphite"] .art .num { color: #f0d59c; }
 /* Тема «В стилі школи У-ВЕЙ» (за замовчуванням): кольори з самого зображення —
    слонова кістка (#f7f4ec), антикварне золото (#bc9f76), бронза (#b8884b) на гранатовому тлі */
 html[data-theme="ornament"] {
@@ -166,7 +184,7 @@ main { padding: 0 16px calc(var(--tabbar-y) + var(--tabbar-h) + 96px); }
    так при запуску нічого не «стрибає». Потім м'яко з'являється. */
 /* Запуск: інтерфейс закриває суцільна шторка кольору тла, яка потім плавно зникає.
    Самому інтерфейсу прозорість не анімуємо — на iPhone «скло» (backdrop-filter) від цього блимає. */
-html::after { content: ''; position: fixed; inset: 0; z-index: 9999; background: #10090b; pointer-events: none;
+html::after { content: ''; position: fixed; inset: 0; z-index: 9999; background: var(--boot, #10090b); pointer-events: none;
   opacity: 0; visibility: hidden; transition: opacity .35s ease, visibility 0s linear .35s; }
 html.booting::after { opacity: 1; visibility: visible; transition: none; }
 .bar, main, .tabbar { transition: opacity .3s var(--ease); }
@@ -665,3 +683,9 @@ html[data-theme="ornament"] .seg-thumb.drag { background: rgba(201, 164, 108, .2
 .crash p { margin: 0; font-family: var(--serif); font-size: calc(26px * var(--ts, 1)); }
 .crash .btn-primary { max-width: 260px; }
 .crash small { color: var(--text3); font-size: 12px; -webkit-user-select: text; user-select: text; }
+
+/* «Графіт і золото»: нижня панель і перемикач папок — як у комуналці, золота лінза */
+html[data-theme="graphite"] .tab.active { color: #f0d59c; }
+html[data-theme="graphite"] .tab-pill { background: rgba(216, 178, 106, .13); box-shadow: inset 0 0 0 .5px rgba(216, 178, 106, .28); }
+html[data-theme="graphite"] .tab-pill.drag { background: rgba(216, 178, 106, .24); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 0 0 1px rgba(216, 178, 106, .35), 0 8px 22px rgba(0, 0, 0, .45); }
+html[data-theme="graphite"] .seg-thumb.drag { background: rgba(216, 178, 106, .22); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 0 0 1px rgba(216, 178, 106, .35), 0 8px 22px rgba(0, 0, 0, .4); }

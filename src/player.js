@@ -150,6 +150,7 @@ export const THEMES = {
   ornament: { name: 'В стилі школи У-ВЕЙ', meta: '#120a0b', art: 'art-ornament.png', sw: 'radial-gradient(circle at 50% 45%,#f7f4ec 0 18%,#bc9f76 19% 30%,#4a1420 31%,#190d10)' },
   burgundy: { name: 'Гранатова', meta: '#10090b', art: 'art.png', sw: 'linear-gradient(145deg,#7a1e30,#190d10)' },
   neutral: { name: 'Нейтральна', meta: '#0e0e10', art: 'art-neutral.png', sw: 'linear-gradient(145deg,#77777f,#0e0e10)' },
+  graphite: { name: 'Графіт і золото', meta: '#151618', art: 'art-graphite.png', sw: 'radial-gradient(circle at 50% 45%,#d8b26a 0 24%,#2a2c30 25% 40%,#151618)' },
 };
 // За замовчуванням — «В стилі школи У-ВЕЙ». Мітка themeV переводить на неї один раз
 // тих, у кого вже була збережена інша тема; далі вибір користувача зберігається.

@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-title" content="Медитація">
   <style>/* Шторка запуску — прямо тут, щоб діяла з першого кадру, ще до завантаження решти стилів */
     html { background: #10090b; }
-    html.booting::after { content: ''; position: fixed; inset: 0; z-index: 9999; background: #10090b; }
+    html.booting::after { content: ''; position: fixed; inset: 0; z-index: 9999; background: var(--boot, #10090b); }
   </style>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -25,7 +25,7 @@
     window.SYSTEM_TS = sys;
     var pick = localStorage.getItem('textSize'), ts = pick === 'system' ? sys : (parseFloat(pick) || 1);
     d.style.setProperty('--ts', ts.toFixed(3)); } catch (e) {} })();</script>
-  <script>try { var t = localStorage.getItem('themeV') === '3' ? localStorage.getItem('theme') : 'ornament'; if (t !== 'burgundy' && t !== 'neutral') t = 'ornament'; if (t !== 'burgundy') document.documentElement.dataset.theme = t; var s = localStorage.getItem('shade'); if (s !== null) document.documentElement.style.setProperty('--shade', (s / 100 * .8).toFixed(3)); } catch (e) { document.documentElement.dataset.theme = 'ornament'; }</script>
+  <script>try { var t = localStorage.getItem('themeV') === '3' ? localStorage.getItem('theme') : 'ornament'; if (t !== 'burgundy' && t !== 'neutral' && t !== 'graphite') t = 'ornament'; document.documentElement.style.setProperty('--boot', t === 'graphite' ? '#151618' : t === 'neutral' ? '#0e0e10' : '#10090b'); if (t !== 'burgundy') document.documentElement.dataset.theme = t; var s = localStorage.getItem('shade'); if (s !== null) document.documentElement.style.setProperty('--shade', (s / 100 * .8).toFixed(3)); } catch (e) { document.documentElement.dataset.theme = 'ornament'; }</script>
 </head>
 <body>
   <div id="root"></div>
