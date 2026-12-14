@@ -137,12 +137,11 @@ svg { width: 22px; height: 22px; flex: none; }
 
 /* ============ Верхня панель ============ */
 .bar {
-  position: sticky; top: 0; z-index: 30;
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: calc(var(--top) + 8px) 16px 8px;
-  transition: background .3s, border-color .3s;
-  border-bottom: .5px solid transparent;
+  height: calc(var(--top) + 8px + 44px);
 }
+/* Під годинником і батареєю — м'яке затемнення, щоб текст списку не налазив на них під час прокрутки */
+body::before { content: ''; position: fixed; left: 0; right: 0; top: 0; z-index: 30; pointer-events: none;
+  height: calc(var(--top) + 14px); background: linear-gradient(var(--b0) 55%, rgba(0, 0, 0, 0)); }
 .bar.scrolled {
   background: rgba(var(--surface), .6);
   -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%);
@@ -167,7 +166,7 @@ main { padding: 0 16px calc(var(--tabbar-y) + var(--tabbar-h) + 96px); }
    так при запуску нічого не «стрибає». Потім м'яко з'являється. */
 /* Запуск: інтерфейс закриває суцільна шторка кольору тла, яка потім плавно зникає.
    Самому інтерфейсу прозорість не анімуємо — на iPhone «скло» (backdrop-filter) від цього блимає. */
-html::after { content: ''; position: fixed; inset: 0; z-index: 9999; background: var(--b2); pointer-events: none;
+html::after { content: ''; position: fixed; inset: 0; z-index: 9999; background: #10090b; pointer-events: none;
   opacity: 0; visibility: hidden; transition: opacity .35s ease, visibility 0s linear .35s; }
 html.booting::after { opacity: 1; visibility: visible; transition: none; }
 .bar, main, .tabbar { transition: opacity .3s var(--ease); }

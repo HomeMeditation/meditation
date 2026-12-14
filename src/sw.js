@@ -25,8 +25,21 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(caches.match(req).then((r) => r || fetch(req)));
     return;
   }
-  // Решта: спершу мережа (оновлення приходять одразу, повз 10-хвилинний кеш GitHub Pages),
-  // без мережі або якщо вона довго мовчить — з пам'яті.
+  // Сам застосунок (сторінка): одразу з пам'яті — з інтернетом відкривається так само швидко й рівно, як без нього.
+  // Свіжа версія тихо підтягується у фоні й з'явиться з наступним запуском.
+  if (req.mode === 'navigate') {
+    e.respondWith((async () => {
+      const cached = await caches.match('./');
+      const fresh = fetch(req.url, { cache: 'no-cache' }).then((res) => {
+        if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put('./', copy)); }
+        return res;
+      });
+      if (cached) { e.waitUntil(fresh.catch(() => {})); return cached; }
+      return fresh;
+    })());
+    return;
+  }
+  // Решта: спершу мережа, без мережі або якщо вона довго мовчить — з пам'яті.
   e.respondWith((async () => {
     const cached = await caches.match(req, { ignoreSearch: true }) || (req.mode === 'navigate' ? await caches.match('./') : null);
     const fresh = (req.mode === 'navigate' ? fetch(req.url, { cache: 'no-cache' }) : fetch(req, { cache: 'no-cache' }))

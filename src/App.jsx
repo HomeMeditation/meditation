@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { motion, AnimatePresence, MotionConfig, useMotionValue, useTransform, animate, useVelocity, useSpring, useScroll, useMotionValueEvent } from 'motion/react';
+import { motion, AnimatePresence, MotionConfig, useMotionValue, useTransform, animate, useVelocity, useSpring } from 'motion/react';
 import * as C from './core.js';
 import { Icon } from './icons.jsx';
 import { useStore, screenV, spring, Toaster, Dialog } from './ui.jsx';
@@ -146,10 +146,6 @@ export default function App() {
     C.setView(id);
   };
 
-  // Заголовок угорі з'являється, коли великий заголовок сторінки сховався під час прокрутки
-  const { scrollY } = useScroll();
-  const [scrolled, setScrolled] = useState(false);
-  useMotionValueEvent(scrollY, 'change', (v) => setScrolled(v > 36));
 
   const [ptr, setPtr] = useState(null); // null | 'run' | 'ok' | 'err'
   const pull = usePullToSync(!!state.folderId, async () => {
@@ -188,9 +184,7 @@ export default function App() {
       </AnimatePresence>
 
       <motion.div className="depth" style={{ scale: depth.scale, opacity: depth.opacity }}>
-        <header className={'bar' + (scrolled ? ' scrolled' : '')}>
-          <div className="bar-title">{TABS[idx][3]}</div>
-        </header>
+        <div className="bar" aria-hidden="true" />
         <motion.div style={{ y: pageY }}>
           {state.ready && <motion.main key={tab} className="screen" custom={dir.current} variants={screenV} initial={booted.current ? 'hidden' : false} animate="show">
             <Screen openViewer={(i, from) => setViewer({ i, from })} />
