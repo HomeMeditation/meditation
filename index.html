@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Медитація</title>
-  <meta name="theme-color" content="#151515">
+  <meta name="theme-color" content="#120a0b">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Медитація">
   <style>/* Шторка запуску — прямо тут, щоб діяла з першого кадру, ще до завантаження решти стилів */
-    html { background: #151515; }
-    html.booting::after { content: ''; position: fixed; inset: 0; z-index: 9999; background: var(--boot, #151515); }
+    html { background: #10090b; }
+    html.booting::after { content: ''; position: fixed; inset: 0; z-index: 9999; background: var(--boot, #10090b); }
   </style>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -25,7 +25,7 @@
     window.SYSTEM_TS = sys;
     var pick = localStorage.getItem('textSize'), ts = pick === 'system' ? sys : (parseFloat(pick) || 1);
     d.style.setProperty('--ts', ts.toFixed(3)); } catch (e) {} })();</script>
-  <script>try { var t = localStorage.getItem('themeV') === '4' ? localStorage.getItem('theme') : 'graphite'; if (t !== 'school') t = 'graphite'; document.documentElement.style.setProperty('--boot', t === 'graphite' ? '#151515' : '#10090b'); document.documentElement.dataset.theme = t; var s = localStorage.getItem('shadeV') === '3' ? localStorage.getItem('shade') : null; if (s !== null) document.documentElement.style.setProperty('--shade', (s / 100 * .8).toFixed(3)); } catch (e) { document.documentElement.dataset.theme = 'graphite'; }</script>
+  <script>try { var t = localStorage.getItem('themeV') === '5' ? localStorage.getItem('theme') : 'school'; if (t !== 'graphite') t = 'school'; document.documentElement.style.setProperty('--boot', t === 'graphite' ? '#0F0F11' : '#10090b'); document.documentElement.dataset.theme = t; } catch (e) { document.documentElement.dataset.theme = 'school'; }</script>
 </head>
 <body>
   <div id="root"></div>

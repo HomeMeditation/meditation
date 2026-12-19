@@ -4,7 +4,7 @@ import { motion, AnimatePresence, Reorder, useDragControls } from 'motion/react'
 import * as C from './core.js';
 import * as T from './timer.js';
 import { Icon } from './icons.jsx';
-import { itemV, textV, spring, ask } from './ui.jsx';
+import { spring, ask } from './ui.jsx';
 
 const { state } = C;
 const sheet = { type: 'spring', stiffness: 300, damping: 34 };
@@ -23,21 +23,21 @@ const musicName = (id) => { if (!id) return null; const f = T.findTrack(id); ret
 export function TimerScreen() {
   const { presets } = T.useTimer();
   return <>
-    <motion.div variants={textV} className="large-title">
+    <div className="large-title">
       <h1>Таймер</h1>
       <p className="subtitle">{presets.length} {C.plural(presets.length, 'пресет', 'пресети', 'пресетів')}</p>
-    </motion.div>
-    <motion.div variants={itemV}>
+    </div>
+    <div>
       <PresetList presets={presets} />
-    </motion.div>
-    <motion.div variants={itemV}>
+    </div>
+    <div>
       <div className="group glass" style={{ marginTop: 14 }}>
         <motion.button className="row action accent" whileTap={{ backgroundColor: 'rgba(255,255,255,.06)' }} onClick={() => T.openEditor(null)}>
           <Icon n="plus" /><span>Новий пресет</span>
         </motion.button>
       </div>
       <p className="group-foot">Дотик до пресета відкриває таймер, відлік починається кнопкою ▶. Олівець — змінити дзвони, час і музику. Щоб переставити пресет, затисніть його й перетягніть.</p>
-    </motion.div>
+    </div>
   </>;
 }
 

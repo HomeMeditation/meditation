@@ -17,7 +17,7 @@
   --art-bg: #3b0f1a;
   --bar: rgba(255, 255, 255, .92);
   --danger: #ff6a5f;
-  --shade: .376;  /* 47% за замовчуванням; затемнення панелей: 0 — прозоре скло, .8 — майже суцільні темні (повзунок у налаштуваннях) */
+  --shade: .376;  /* затемнення скла (круглі кнопки над малюнком); повзунок прибрано 19.12.2026 */
   --r-card: 22px;
   --r-btn: 14px;
   --ease: cubic-bezier(.32, .72, 0, 1);      /* крива iOS-шторок */
@@ -25,6 +25,7 @@
   --top: env(safe-area-inset-top, 0px);
   --bottom: env(safe-area-inset-bottom, 0px);
   --tabbar-h: 62px;
+  --bar-x: 22px;   /* поля нижніх панелей (вкладки й музика); у списку й папок — 16 */
   --tabbar-y: max(calc(var(--bottom) - 14px), 8px);   /* панель вкладок низько, як у Telegram: заходить у зону смужки «додому» */
   color-scheme: dark;
 }
@@ -45,20 +46,15 @@ html[data-theme="graphite"], html[data-theme="school"] {
   --bar: #d8b26a;
   --gold: 216, 178, 106;
 }
-:is(html[data-theme="graphite"], html[data-theme="school"]) .btn-primary { background: #d8b26a; color: #1c1406; }
-:is(html[data-theme="graphite"], html[data-theme="school"]) .scrub-fill { background: linear-gradient(90deg, #a8823f, #f0d59c); }
-:is(html[data-theme="graphite"], html[data-theme="school"]) .dl { color: rgba(216, 178, 106, .8); }
-:is(html[data-theme="graphite"], html[data-theme="school"]) .art .num { color: #f0d59c; }
-/* Тема «Школа» (за замовчуванням): гранатове тло школи У-ВЕЙ (червоне світло вгорі, бронза внизу),
-   а панелі, текст, лінії й золото — спільні з «Оніксом». Колір несе лише тло й золото, решта нейтральна.
-   Скло тут майже не підсилює насиченість, інакше панелі над гранатом червоніють. */
+:is(html[data-theme="graphite"], html[data-theme="school"]) .btn-primary { background: var(--accent); color: var(--accent-ink); }
+:is(html[data-theme="graphite"], html[data-theme="school"]) .scrub-fill { background: linear-gradient(90deg, var(--accent-lo), var(--accent-hi)); }
+:is(html[data-theme="graphite"], html[data-theme="school"]) .dl { color: rgba(var(--a-rgb), .8); }
+:is(html[data-theme="graphite"], html[data-theme="school"]) .art .num { color: var(--accent-hi); }
+/* Тема «Школа»: «Онікс», у якого замінено лише тло — гранатове школи У-ВЕЙ (червоне світло вгорі, бронза внизу).
+   Плитки, панелі, текст, лінії й золото спільні, див. «Версія 4» (рішення користувача, 19.12.2026). */
 html[data-theme="school"] {
   --b0: #1a0d0f; --b1: #110a0b; --b2: #0a0606;
   --g1: 128, 28, 48; --g1a: .85; --g3: 128, 82, 43; --g3a: .6;
-  --lg-sat: 112%;
-}
-html[data-theme="school"] .list.glass, html[data-theme="school"] .group.glass, html[data-theme="school"] .card.glass {
-  -webkit-backdrop-filter: blur(20px) saturate(105%); backdrop-filter: blur(20px) saturate(105%);
 }
 body {
   margin: 0; min-height: 100vh; color: var(--text);
@@ -138,7 +134,7 @@ svg { width: 22px; height: 22px; flex: none; }
 /* Під годинником і батареєю — м'яке затемнення, щоб текст списку не налазив на них під час прокрутки */
 /* Смужка малює те саме тло (разом зі світлом теми), розміром на весь екран, тож шву зі світлом угорі немає */
 body::before { content: ''; position: fixed; left: 0; right: 0; top: 0; z-index: 30; pointer-events: none;
-  height: calc(var(--top) + 14px);
+  height: calc(var(--top) * 1.24);   /* у Safari відступу немає — і смужки немає: вона обрізала список над панеллю папок */
   background: var(--bg-paint); background-size: 100% 100vh; background-repeat: no-repeat;
   -webkit-mask: linear-gradient(#000 55%, transparent); mask: linear-gradient(#000 55%, transparent); }
 .bar.scrolled {
@@ -165,10 +161,10 @@ main { padding: 0 16px calc(var(--tabbar-y) + var(--tabbar-h) + 96px); }
    так при запуску нічого не «стрибає». Потім м'яко з'являється. */
 /* Запуск: інтерфейс закриває суцільна шторка кольору тла, яка потім плавно зникає.
    Самому інтерфейсу прозорість не анімуємо — на iPhone «скло» (backdrop-filter) від цього блимає. */
-html::after { content: ''; position: fixed; inset: 0; z-index: 9999; background: var(--boot, #151515); pointer-events: none;
+html::after { content: ''; position: fixed; inset: 0; z-index: 9999; background: var(--boot, #10090b); pointer-events: none;
   opacity: 0; visibility: hidden; transition: opacity .35s ease, visibility 0s linear .35s; }
 html.booting::after { opacity: 1; visibility: visible; transition: none; }
-.bar, main, .tabbar { transition: opacity .3s var(--ease); }
+.bar, main { transition: opacity .3s var(--ease); }
 @keyframes viewIn { from { opacity: 0; transform: translateY(8px); } }
 @keyframes fade { from { opacity: 0; } }
 
@@ -212,36 +208,6 @@ html.booting::after { opacity: 1; visibility: visible; transition: none; }
   transition: transform .25s var(--spring), opacity .2s;
 }
 .btn-primary:active { transform: scale(.97); opacity: .9; }
-
-/* ============ Сегментований перемикач ============ */
-.segmented {
-  --n: 1; --i: 0;
-  position: relative; display: flex; padding: 3px; margin-bottom: 14px;
-  border-radius: 12px;
-  /* те саме тепле скло, що й у панелей, але трохи світліше (це кнопка, а не вміст)
-     і так само реагує на повзунок затемнення */
-  background:
-    linear-gradient(rgba(0, 0, 0, calc(var(--shade) * .7)), rgba(0, 0, 0, calc(var(--shade) * .7))),
-    linear-gradient(180deg, rgba(255, 255, 255, .12) 0%, rgba(255, 255, 255, .07) 100%);
-  border: .5px solid rgba(255, 255, 255, .13);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12);
-  -webkit-backdrop-filter: blur(34px) saturate(180%);
-  backdrop-filter: blur(34px) saturate(180%);
-}
-.seg-thumb {
-  position: absolute; inset: 0; z-index: 0;
-  border-radius: 9px; background: rgba(255, 255, 255, .14);
-  border: .5px solid rgba(255, 255, 255, .14);
-  box-shadow: inset 0 .75px 0 rgba(255, 255, 255, .2), 0 3px 10px rgba(0, 0, 0, .22);
-}
-.seg-btn {
-  position: relative; flex: 1; min-width: 0; height: 38px; padding: 0 6px;
-  font-size: min(calc(14px * var(--ts, 1)), 15.5px); font-weight: 500; color: var(--text2); /* обмеження: три папки мають влазити в рядок */
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  transition: color .25s;
-}
-.seg-btn.active { color: var(--text); font-weight: 600; }
-.seg-lbl { position: relative; z-index: 1; display: block; overflow: hidden; text-overflow: ellipsis; }
 
 /* ============ Список треків (inset grouped) ============ */
 .list { list-style: none; margin: 0; padding: 0; border-radius: var(--r-card); overflow: hidden; }
@@ -337,17 +303,15 @@ html.booting::after { opacity: 1; visibility: visible; transition: none; }
 }
 @keyframes shimmer { from { background-position: 150% 0; } to { background-position: -50% 0; } }
 
-/* ============ Міні-плеєр ============ */
+/* ============ Міні-плеєр: скляна панель того самого розміру й матеріалу, що й нижня ============ */
 .mini {
-  position: fixed; z-index: 20; left: 10px; right: 10px; bottom: calc(var(--tabbar-y) + var(--tabbar-h) + 8px); /* одразу над панеллю вкладок */
-  display: flex; align-items: center; gap: 4px; padding: 8px 8px 8px 8px;
-  border-radius: 20px; overflow: hidden;
-  background:
-    linear-gradient(rgba(0, 0, 0, var(--shade)), rgba(0, 0, 0, var(--shade))),
-    linear-gradient(180deg, rgba(var(--surface), .55), rgba(var(--surface), .4));
-  border: .5px solid rgba(255, 255, 255, .15);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 14px 40px rgba(0, 0, 0, .45);
+  position: fixed; z-index: 20; left: var(--bar-x); right: var(--bar-x); bottom: calc(var(--tabbar-y) + var(--tabbar-h) + 8px); /* одразу над панеллю вкладок */
+  display: flex; align-items: center; gap: 4px; padding: 0 10px 0 9px; height: var(--tabbar-h); border-radius: calc(var(--tabbar-h) / 2);
 }
+/* Ті самі публічні змінні, з яких Glisse складає скло панелі вкладок */
+.mini-glass { position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  --lg-glass: var(--lg-field-glass); --lg-saturate: var(--lg-field-saturate); --lg-gain: var(--lg-field-gain); --lg-rim-shine: var(--lg-field-shine); --lg-rim-lit: along; }
+.mini .art { border-radius: 50%; }   /* коло: у заокругленій панелі квадратик упирався б у край */
 .mini-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left; }
 .mini-text { min-width: 0; }
 .mini-title { font-size: calc(15px * var(--ts, 1)); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -355,7 +319,7 @@ html.booting::after { opacity: 1; visibility: visible; transition: none; }
 .mini-play { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; transition: transform .25s var(--spring); }
 .mini-play:active { transform: scale(.85); }
 .mini-play svg { width: 26px; height: 26px; }
-.mini-progress { position: absolute; left: 16px; right: 16px; bottom: 0; height: 2px; background: rgba(255, 255, 255, .08); border-radius: 1px; overflow: hidden; }
+.mini-progress { position: absolute; left: 31px; right: 31px; bottom: 3px; height: 2px; background: rgba(255, 255, 255, .08); border-radius: 1px; overflow: hidden; }
 .mini-progress div { height: 100%; width: 0; background: var(--bar); }
 
 /* ============ Повноекранний плеєр ============ */
@@ -468,24 +432,9 @@ html.booting::after { opacity: 1; visibility: visible; transition: none; }
 .row.choice .ck { display: grid; width: 20px; height: 20px; color: var(--text); }
 .row.choice .ck svg { width: 20px; height: 20px; }
 
-/* ============ Повзунок затемнення ============ */
+/* ============ Розмір тексту ============ */
 .row.slider-row { flex-direction: column; align-items: stretch; gap: 8px; padding: 14px 16px 12px; }
 .slider-head { display: flex; justify-content: space-between; align-items: baseline; }
-.slider-ends { display: flex; justify-content: space-between; font-size: calc(13px * var(--ts, 1)); color: var(--text3); margin-top: -2px; }
-.slider {
-  -webkit-appearance: none; appearance: none; width: 100%; height: 28px; background: none; margin: 0; touch-action: pan-y;
-}
-.slider::-webkit-slider-runnable-track {
-  height: 4px; border-radius: 2px;
-  background: linear-gradient(90deg, var(--bar) var(--v, 0%), rgba(255, 255, 255, .18) var(--v, 0%));
-}
-.slider::-webkit-slider-thumb {
-  -webkit-appearance: none; width: 26px; height: 26px; margin-top: -11px; border-radius: 50%;
-  background: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .35), 0 0 0 .5px rgba(0, 0, 0, .1);
-}
-.slider::-moz-range-track { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .18); }
-.slider::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--bar); }
-.slider::-moz-range-thumb { width: 26px; height: 26px; border: 0; border-radius: 50%; background: #fff; }
 
 /* ============ Анімації Motion (клас .fx ставить app.js, коли бібліотека є і «Зменшити рух» вимкнено) ============ */
 
@@ -558,36 +507,22 @@ html.booting::after { opacity: 1; visibility: visible; transition: none; }
   .player.wall.finished .player-bg { animation: none; opacity: .22; }
 }
 
-/* ============ Нижня панель вкладок (Liquid Glass, «плаває» над вмістом) ============ */
-.bar-spacer { width: 44px; height: 44px; flex: none; }
-.tabbar {
-  position: fixed; z-index: 25; left: 16px; right: 16px; bottom: var(--tabbar-y);
-  height: var(--tabbar-h); padding: 5px; border-radius: 31px;
-  display: flex; gap: 2px;
-  background:
-    linear-gradient(rgba(0, 0, 0, var(--shade)), rgba(0, 0, 0, var(--shade))),
-    linear-gradient(180deg, rgba(var(--surface), .62), rgba(var(--surface), .5));
-  border: .5px solid rgba(255, 255, 255, .14);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 14px 40px rgba(0, 0, 0, .45);
-  -webkit-backdrop-filter: blur(34px) saturate(180%); backdrop-filter: blur(34px) saturate(180%);
-}
-.tab {
-  position: relative; flex: 1; min-width: 0; border-radius: 26px;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  color: var(--text2); font-size: calc(11px * min(var(--ts, 1), 1.15)); font-weight: 500; letter-spacing: .1px;
-  transition: color .25s, background .3s var(--ease), transform .25s var(--spring);
-}
-.tab svg { width: 25px; height: 25px; }
-.tab .tab-lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; padding: 0 4px; }
-.tab:active { transform: scale(.94); }
-.tab.active { color: var(--text); }
-/* «Лінза» активної вкладки: перебігає між вкладками й тягнеться за пальцем */
-.tabbar { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-.tab-lens { position: absolute; top: 5px; bottom: 5px; left: 0; z-index: 0; pointer-events: none; }
-.tab-lens-in { width: 100%; height: 100%; }
-.tab-pill { width: 100%; height: 100%; border-radius: 26px; background: rgba(255, 255, 255, .1); box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .12); transition: background .2s, box-shadow .2s; }
-.tab-pill.drag { background: rgba(255, 255, 255, .18); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 0 0 1px rgba(255, 255, 255, .1), 0 8px 22px rgba(0, 0, 0, .45); }
-.tab > * { position: relative; z-index: 1; }
+/* ============ Нижня панель вкладок: скло Glisse (src/GlisseBar.jsx, glisse-patch.js) ============
+   Внутрішніх налаштувань Glisse не чіпаємо (правило навику): акцент — лише через --lg-fill. */
+.nav-wrap { position: fixed; z-index: 25; left: var(--bar-x); right: var(--bar-x); bottom: var(--tabbar-y); display: flex; justify-content: center; pointer-events: none; container-type: inline-size; }
+/* Розміри як у Telegram: папки врівень зі списком, висота 40; вкладки й музика трохи вужчі (--bar-x), висота 62 (рішення користувача, 19.12.2026) */
+.nav-wrap .glisse-bar { --lg-tab-width: calc((100cqw - 8px) / 4); }
+.glisse-bar { pointer-events: auto; --lg-fill: var(--accent); }
+/* Папки на «Аудіо»: та сама скляна панель, закріплена вгорі під годинником.
+   Виняток із правила навику: --lg-tab-width / --lg-tab-height — внутрішні змінні Glisse. Без них вкладка рівно 84 px, і назви папок
+   не влазять. Версію закріплено, а glisse-patch.js зупинить збирання, якщо ці змінні зникнуть. */
+.folders { position: sticky; top: calc(var(--top) + 14px); z-index: 5; margin-bottom: 14px; container-type: inline-size; }
+.folders .glisse-bar { --lg-tab-width: calc((100cqw - 8px) / var(--n)); --lg-tab-height: 32px; }
+.folder-lbl { display: block; max-width: calc(100cqw / var(--n) - 22px); overflow-x: clip; overflow-y: visible; /* лише по ширині: Glisse стискає рядок, і hidden зрізав хвостики «у», «р» */ text-overflow: ellipsis; white-space: nowrap; line-height: 1.5;
+  font-size: min(calc(14px * var(--ts, 1)), 15.5px); font-weight: 500; }
+.folder-lbl.on { color: var(--accent-hi); }
+/* Поки скло підняте, смужки «зараз грає» завмирають: під склом нічого не має рухатися саме */
+body:has(.glisse-bar[data-lifted]) .eq i { animation-play-state: paused; }
 
 /* ================= Версія 3: React + Motion ================= */
 #root { position: relative; z-index: 1; }
@@ -632,25 +567,12 @@ html.booting::after { opacity: 1; visibility: visible; transition: none; }
 .ptr svg { width: 22px; height: 22px; }
 .ptr.err { color: #ff8a80; }
 
-/* Перемикач папок: «лінза», як у нижній панелі */
-.segmented { touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-.seg-lens { position: absolute; top: 3px; bottom: 3px; left: 0; z-index: 0; pointer-events: none; }
-.seg-lens-in { width: 100%; height: 100%; }
-.seg-lens .seg-thumb { position: static; width: 100%; height: 100%; transition: background .2s, box-shadow .2s; }
-.seg-thumb.drag { background: rgba(255, 255, 255, .2); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .24), inset 0 0 0 1px rgba(255, 255, 255, .1), 0 8px 22px rgba(0, 0, 0, .4); }
-.seg-btn { position: relative; z-index: 1; }
-
 /* Екран «Щось пішло не так» */
 .crash { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; }
 .crash p { margin: 0; font-family: var(--serif); font-size: calc(26px * var(--ts, 1)); }
 .crash .btn-primary { max-width: 260px; }
 .crash small { color: var(--text3); font-size: 12px; -webkit-user-select: text; user-select: text; }
 
-/* «Графіт і золото»: нижня панель і перемикач папок — як у комуналці, золота лінза */
-:is(html[data-theme="graphite"], html[data-theme="school"]) .tab.active { color: #f0d59c; }
-:is(html[data-theme="graphite"], html[data-theme="school"]) .tab-pill { background: rgba(216, 178, 106, .13); box-shadow: inset 0 0 0 .5px rgba(216, 178, 106, .28); }
-:is(html[data-theme="graphite"], html[data-theme="school"]) .tab-pill.drag { background: rgba(216, 178, 106, .24); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 0 0 1px rgba(216, 178, 106, .35), 0 8px 22px rgba(0, 0, 0, .45); }
-:is(html[data-theme="graphite"], html[data-theme="school"]) .seg-thumb.drag { background: rgba(216, 178, 106, .22); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 0 0 1px rgba(216, 178, 106, .35), 0 8px 22px rgba(0, 0, 0, .4); }
 
 /* ================= Версія 3.2: «рідке скло» на весь застосунок =================
    Принципи Liquid Glass від Apple, перенесені на CSS:
@@ -662,15 +584,15 @@ html.booting::after { opacity: 1; visibility: visible; transition: none; }
    • скло не зникає прозорістю — воно з'являється масштабом або виїжджає (прозорість на склі на iPhone блимає);
    • «Зменшити прозорість» і «Збільшити контраст» роблять скло щільнішим. */
 :root {
-  --lg-rim: 255, 255, 255;          /* колір світла на краю скла */
-  --lg-blur: 26px;
-  --lg-sat: 185%;
-  --lg-light: .2;                   /* сила світла від дотику */
+  --mg-rim: 255, 255, 255;          /* колір світла на краю скла */
+  --mg-blur: 26px;
+  --mg-sat: 185%;
+  --mg-light: .2;                   /* сила світла від дотику */
 }
-:is(html[data-theme="graphite"], html[data-theme="school"]) { --lg-rim: 250, 240, 222; }
+:is(html[data-theme="graphite"], html[data-theme="school"]) { --mg-rim: 250, 240, 222; }
 
 /* --- Звичайне скло (.regular): усе, що плаває над вмістом --- */
-.glass, .mini, .tabbar, .segmented, .glass-btn, .toast, .dialog {
+.glass, .glass-btn, .toast, .dialog {
   position: relative; isolation: isolate;
   border: 0;
   background:
@@ -678,34 +600,34 @@ html.booting::after { opacity: 1; visibility: visible; transition: none; }
     linear-gradient(180deg, rgba(var(--surface), .42) 0%, rgba(var(--surface), .3) 100%),
     linear-gradient(180deg, rgba(255, 255, 255, .07) 0%, rgba(255, 255, 255, .02) 55%, rgba(255, 255, 255, .04) 100%);
   box-shadow:
-    inset 0 1px 0 rgba(var(--lg-rim), .16),          /* верхній відблиск */
-    inset 0 0 14px rgba(var(--lg-rim), .035),        /* товщина скла по краях */
+    inset 0 1px 0 rgba(var(--mg-rim), .16),          /* верхній відблиск */
+    inset 0 0 14px rgba(var(--mg-rim), .035),        /* товщина скла по краях */
     0 10px 30px rgba(0, 0, 0, .3);
-  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
-  backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
+  -webkit-backdrop-filter: blur(var(--mg-blur)) saturate(var(--mg-sat));
+  backdrop-filter: blur(var(--mg-blur)) saturate(var(--mg-sat));
 }
-.mini, .tabbar { position: fixed; }
+.mini { isolation: isolate; }
 .dialog { position: fixed; }
 .player-x { position: absolute; }
 
 /* Обідок, що ловить світло: градієнтна рамка 1px (маска вирізає середину) */
-.glass::before, .mini::before, .tabbar::before, .segmented::before, .glass-btn::before,
+.glass::before, .glass-btn::before,
 .toast::before, .dialog::before, .ctl::before {
   content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none;
   border-radius: inherit; padding: 1px;
   background: linear-gradient(140deg,
-    rgba(var(--lg-rim), .42) 0%, rgba(var(--lg-rim), .1) 28%, rgba(var(--lg-rim), .03) 55%,
-    rgba(var(--lg-rim), .07) 78%, rgba(var(--lg-rim), .24) 100%);
+    rgba(var(--mg-rim), .42) 0%, rgba(var(--mg-rim), .1) 28%, rgba(var(--mg-rim), .03) 55%,
+    rgba(var(--mg-rim), .07) 78%, rgba(var(--mg-rim), .24) 100%);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
 
 /* Світло від дотику: м'яка пляма там, де палець (координати ставить App.jsx) */
-.mini::after, .tabbar::after, .segmented::after, .glass-btn::after, .ctl::after, .opt::after, .dialog-btn::after {
+.mini::after, .glass-btn::after, .ctl::after, .opt::after, .dialog-btn::after {
   content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
   border-radius: inherit;
-  background: radial-gradient(circle 64px at var(--lx, 50%) var(--ly, 50%), rgba(var(--lg-rim), var(--lg-light)), rgba(var(--lg-rim), 0) 100%);
+  background: radial-gradient(circle 64px at var(--lx, 50%) var(--ly, 50%), rgba(var(--mg-rim), var(--mg-light)), rgba(var(--mg-rim), 0) 100%);
   opacity: 0; transition: opacity .5s var(--ease);
 }
 .lit::after { opacity: 1; transition-duration: .12s; }
@@ -716,39 +638,31 @@ html.booting::after { opacity: 1; visibility: visible; transition: none; }
   background:
     linear-gradient(rgba(0, 0, 0, calc(var(--shade) * .85)), rgba(0, 0, 0, calc(var(--shade) * .85))),
     linear-gradient(180deg, rgba(255, 255, 255, .06) 0%, rgba(255, 255, 255, .035) 100%);
-  box-shadow: inset 0 1px 0 rgba(var(--lg-rim), .1);
+  box-shadow: inset 0 1px 0 rgba(var(--mg-rim), .1);
   -webkit-backdrop-filter: blur(20px) saturate(160%);
   backdrop-filter: blur(20px) saturate(160%);
 }
 .list.glass::before, .group.glass::before, .card.glass::before {
-  background: linear-gradient(160deg, rgba(var(--lg-rim), .24) 0%, rgba(var(--lg-rim), .06) 30%, rgba(var(--lg-rim), .03) 70%, rgba(var(--lg-rim), .1) 100%);
-}
-
-/* --- Панель вкладок і міні-плеєр: найвищий шар, трохи «товще» --- */
-.tabbar, .mini {
-  box-shadow:
-    inset 0 1px 0 rgba(var(--lg-rim), .18),
-    inset 0 0 18px rgba(var(--lg-rim), .04),
-    0 14px 40px rgba(0, 0, 0, .45);
+  background: linear-gradient(160deg, rgba(var(--mg-rim), .24) 0%, rgba(var(--mg-rim), .06) 30%, rgba(var(--mg-rim), .03) 70%, rgba(var(--mg-rim), .1) 100%);
 }
 
 /* --- Панель плеєра: скло над малюнком. Кнопки в ній — не скло на склі, а світлі «вставки» --- */
 .player-panel.glass {
   box-shadow:
-    inset 0 1px 0 rgba(var(--lg-rim), .18),
-    inset 0 0 22px rgba(var(--lg-rim), .04),
+    inset 0 1px 0 rgba(var(--mg-rim), .18),
+    inset 0 0 22px rgba(var(--mg-rim), .04),
     0 20px 50px rgba(0, 0, 0, .4);
 }
 .ctl, .ctl-play {
   position: relative;
   -webkit-backdrop-filter: none; backdrop-filter: none;
   background: linear-gradient(180deg, rgba(255, 255, 255, .11), rgba(255, 255, 255, .05));
-  box-shadow: inset 0 1px 0 rgba(var(--lg-rim), .14);
+  box-shadow: inset 0 1px 0 rgba(var(--mg-rim), .14);
 }
 .ctl.ctl-play { background: linear-gradient(180deg, rgba(255, 255, 255, .17), rgba(255, 255, 255, .08)); }
 .ctl:active { background: linear-gradient(180deg, rgba(255, 255, 255, .17), rgba(255, 255, 255, .09)); }
 .player.playing .ctl.ctl-play {
-  box-shadow: inset 0 1px 0 rgba(var(--lg-rim), .2), 0 0 30px rgba(var(--gold), .22);
+  box-shadow: inset 0 1px 0 rgba(var(--mg-rim), .2), 0 0 30px rgba(var(--gold), .22);
 }
 
 /* --- Круглі скляні кнопки (закрити, поділитися) --- */
@@ -756,42 +670,32 @@ html.booting::after { opacity: 1; visibility: visible; transition: none; }
     linear-gradient(rgba(0, 0, 0, var(--shade)), rgba(0, 0, 0, var(--shade))),
     linear-gradient(180deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .08)); }
 
-/* --- Перемикач папок: лінза-повзунок — світла вставка в склі --- */
-.seg-thumb { border: 0; background: linear-gradient(180deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .09));
-  box-shadow: inset 0 1px 0 rgba(var(--lg-rim), .22), 0 2px 8px rgba(0, 0, 0, .18); }
-:is(html[data-theme="graphite"], html[data-theme="school"]) .seg-thumb { background: linear-gradient(180deg, rgba(216, 178, 106, .2), rgba(216, 178, 106, .1)); }
-
 /* --- Сповіщення й діалог --- */
-.toast { border: 0; box-shadow: inset 0 1px 0 rgba(var(--lg-rim), .16), 0 12px 34px rgba(0, 0, 0, .4); }
-.dialog { box-shadow: inset 0 1px 0 rgba(var(--lg-rim), .18), inset 0 0 22px rgba(var(--lg-rim), .04), 0 30px 80px rgba(0, 0, 0, .6);
+.toast { border: 0; box-shadow: inset 0 1px 0 rgba(var(--mg-rim), .16), 0 12px 34px rgba(0, 0, 0, .4); }
+.dialog { box-shadow: inset 0 1px 0 rgba(var(--mg-rim), .18), inset 0 0 22px rgba(var(--mg-rim), .04), 0 30px 80px rgba(0, 0, 0, .6);
   /* діалог — над затемненням, тож скло трохи щільніше, щоб текст читався */
   background:
     linear-gradient(rgba(0, 0, 0, calc(.25 + var(--shade) * .6)), rgba(0, 0, 0, calc(.25 + var(--shade) * .6))),
     linear-gradient(180deg, rgba(var(--surface), .6), rgba(var(--surface), .45)); }
-.dialog-btn { background: linear-gradient(180deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .05)); box-shadow: inset 0 1px 0 rgba(var(--lg-rim), .14); }
+.dialog-btn { background: linear-gradient(180deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .05)); box-shadow: inset 0 1px 0 rgba(var(--mg-rim), .14); }
 
 /* --- Перегляд зображень: верхня смужка ховається зсувом, а не прозорістю (на ній скляні кнопки) --- */
 .viewer-top { transition: translate .35s var(--ease); }
 .viewer.dragging .viewer-top { opacity: 1; translate: 0 -120%; transition: translate .2s var(--ease); }
 .viewer.bare .viewer-top { opacity: 1; translate: 0 -120%; }
 
-/* --- Край прокрутки внизу: вміст м'яко тоне під панеллю вкладок, як у iOS --- */
-body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; z-index: 19; pointer-events: none;
-  height: calc(var(--tabbar-y) + var(--tabbar-h) + 24px);
-  background: linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, .35) 60%, rgba(0, 0, 0, .5)); }
-
 /* --- Доступність: «Зменшити прозорість» і «Збільшити контраст» --- */
 @media (prefers-reduced-transparency: reduce) {
-  .glass, .mini, .tabbar, .segmented, .glass-btn, .toast, .dialog,
+  .glass, .glass-btn, .toast, .dialog,
   .list.glass, .group.glass, .card.glass {
     background: rgb(var(--surface)); -webkit-backdrop-filter: none; backdrop-filter: none;
   }
 }
 @media (prefers-contrast: more) {
-  .glass::before, .mini::before, .tabbar::before, .segmented::before, .glass-btn::before,
+  .glass::before, .glass-btn::before,
   .toast::before, .dialog::before, .ctl::before,
-  .list.glass::before, .group.glass::before, .card.glass::before { background: rgba(var(--lg-rim), .5); }
-  .glass, .mini, .tabbar, .segmented, .glass-btn, .toast, .dialog { --shade: .75; }
+  .list.glass::before, .group.glass::before, .card.glass::before { background: rgba(var(--mg-rim), .5); }
+  .glass, .glass-btn, .toast, .dialog { --shade: .75; }
 }
 
 /* ================= Версія 3.3: таймер ================= */
@@ -894,3 +798,54 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; z-inde
 .row.kv > .picks { flex-wrap: nowrap; min-width: 0; }
 .picks .pick { min-width: 0; text-overflow: ellipsis; }
 .pick:disabled { opacity: .38; color: var(--text3); }
+
+/* ================= Версія 4: палітра й пласкі плитки «Комуналки» =================
+   Тло 15,15,17, плитки 26,26,28, друга поверхня 42,42,44: «вище = світліше».
+   Чистий сірий на iPhone здавався теплим, тому +2 синього (перевірено в «Комуналці», 18.12.2026).
+   Плитки непрозорі, без розмиття й відблиску вгорі. Єдине скло на вкладках — нижня панель (Glisse):
+   так телефону не треба розмивати сторінку в кількох місцях одночасно.
+   Панель великого плеєра теж рівна, без відтінку; золоте сяйво лишається тільки за малюнком (рішення користувача, 19.12.2026).
+   Діє для обох тем: «Школа» відрізняється лише тлом. */
+html[data-theme] {
+  --tile: #1A1A1C; --tile2: #2A2A2C; --line: rgba(255, 255, 255, .06);
+  --surface: 26, 26, 28;
+  --sep: var(--line);
+  --art-bg: #1A1A1C;
+  --mg-rim: 255, 255, 255;
+}
+/* Тло «Оніксу» */
+html[data-theme="graphite"] {
+  --bg: #0F0F11; --b0: #0F0F11; --b1: #0F0F11; --b2: #0F0F11;
+  --bg-paint: linear-gradient(var(--bg), var(--bg));   /* рівне: зі світлішим верхом у Safari був шов під годинником */
+}
+html[data-theme="graphite"] .bg::after { display: none; }        /* без зерна: колір тла рівно такий, як обрано */
+
+html[data-theme] :is(.list, .group, .card).glass,
+html[data-theme] :is(.dialog, .toast) {
+  background: var(--tile); box-shadow: inset 0 0 0 1px var(--line);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+html[data-theme] :is(.list.glass, .group.glass, .card.glass, .dialog, .toast)::before { display: none; }
+/* Те, що плаває над плитками, — світліша поверхня й м'яка тінь, щоб не зливалося з ними */
+html[data-theme] .toast { background: var(--tile2); box-shadow: inset 0 0 0 1px var(--line), 0 8px 24px -8px rgba(0, 0, 0, .6); }
+html[data-theme] .ptr { background: var(--tile2); }
+html[data-theme] .dialog { box-shadow: inset 0 0 0 1px var(--line), 0 30px 80px rgba(0, 0, 0, .6); }
+html[data-theme] .track.preset.lifted { background: var(--tile2); }
+/* Друга поверхня: кнопки, поля й значки всередині плиток */
+html[data-theme] :is(.dialog-btn, .pick, .art, .setup-icon, .size-pick button, .field:not(.bare)) { background-color: var(--tile2); background-image: none; border-color: transparent; }
+html[data-theme] :is(.dialog-btn, .art, .setup-icon) { box-shadow: none; }
+/* Кнопки таймера лежать на рівному тлі — склу нема чого розмивати, тож це світліша поверхня */
+html[data-theme] .practice .glass-btn { background: var(--tile2); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-theme] .practice .glass-btn::before { display: none; }
+html[data-theme] .eq { background: none; }              /* квадратик «зараз грає» — тієї ж світлості, що й номери */
+html[data-theme] .mini .art { background-color: rgba(0, 0, 0, .3); }
+html[data-theme] .size-pill { background: rgba(255, 255, 255, .14); border-color: transparent; }
+/* Панель великого плеєра: та сама плитка, кнопки — друга поверхня */
+html[data-theme] .player-panel.glass { background: var(--tile); box-shadow: inset 0 0 0 1px var(--line); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-theme] .player-panel.glass::before { display: none; }
+html[data-theme] .ctl { background: var(--tile2); }
+html[data-theme] .ctl:active { background: #343437; }
+html[data-theme] .ctl::before { display: none; }
+html[data-theme] .player:not(.playing) .ctl, html[data-theme] .ctl:not(.ctl-play) { box-shadow: none; }
+/* Смужка тла під годинником потрібна лише списку: поверх великого плеєра й перегляду зображень у «Школі» її було видно */
+body:has(.player.open, .viewer)::before { display: none; }

@@ -1,21 +1,22 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import * as C from './core.js';
 import * as P from './player.js';
 import { Icon } from './icons.jsx';
 import * as T from './timer.js';
-import { itemV, textV, listV, spring, SwapIcon, AnimatedNumber, Segmented, ask } from './ui.jsx';
+import { spring, SwapIcon, AnimatedNumber, ask } from './ui.jsx';
+import { GlassTabs } from './GlisseBar.jsx';
 
 const { state } = C;
 const soft2 = { type: 'spring', stiffness: 120, damping: 24 };
 
 const Title = ({ children, sub }) => (
-  <motion.div variants={textV} className="large-title">
+  <div className="large-title">
     <h1>{children}</h1>
     <AnimatePresence mode="wait" initial={false}>
       {sub && <motion.p key={sub} className="subtitle" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.18 }}>{sub}</motion.p>}
     </AnimatePresence>
-  </motion.div>
+  </div>
 );
 
 /* ================= Аудіо ================= */
@@ -31,40 +32,55 @@ export function Audio() {
   return <>
     <Title sub={all.length ? `${all.length} ${C.tracksWord(all.length)} · ${have} на телефоні` : ''}>Медитація</Title>
 
-    {showHint && <motion.div variants={itemV} className="card glass hint">
+    {showHint && <div className="card glass hint">
       <p>Щоб треки зберігались надійно, додай плеєр на початковий екран: <b>Поділитися</b> → <b>На початковий екран</b>.</p>
       <button className="hint-x" onClick={C.closeHint} aria-label="Сховати"><Icon n="x" /></button>
-    </motion.div>}
+    </div>}
 
     {!state.folderId && <Setup />}
 
     {state.folderId && (!lib || !lib.folders.length) &&
-      <motion.p variants={itemV} className="empty">Список медитацій завантажиться сам, щойно зʼявиться інтернет. Або: Налаштування → Оновити зараз.</motion.p>}
+      <p className="empty">Список медитацій завантажиться сам, щойно зʼявиться інтернет. Або: Налаштування → Оновити зараз.</p>}
 
     {folder && <>
-      {lib.folders.length > 1 && <motion.div variants={itemV}>
-        <Segmented id="folders" items={lib.folders.map((f) => f.name)} value={fi} onChange={C.setTab} />
-      </motion.div>}
-      <motion.div variants={itemV}>
+      {lib.folders.length > 1 && <FolderBar names={lib.folders.map((f) => f.name)} value={fi} />}
+      <div>
         <ul className="list glass">
           {folder.tracks.map((t, i) => <TrackRow key={t.id} t={t} folder={folder.name} fi={fi} i={i} />)}
         </ul>
-      </motion.div>
+      </div>
     </>}
+  </>;
+}
+
+/* Перемикач папок: те саме скло, що й нижня панель. Закріплений (position: sticky) — при гортанні лишається вгорі.
+   Якщо список уже прогорнуто, нова папка відкривається з першого треку, а не з середини. */
+function FolderBar({ names, value }) {
+  const start = useRef(null);
+  const pick = (id) => {
+    C.setTab(+id);
+    const bar = start.current.nextElementSibling;
+    const y = start.current.getBoundingClientRect().top + window.scrollY - parseFloat(getComputedStyle(bar).top);
+    if (window.scrollY > y) window.scrollTo({ top: y });
+  };
+  return <>
+    <div ref={start} />
+    <GlassTabs tapOnly className="folders" label="Папки" value={String(value)} onPick={pick} style={{ '--n': names.length }}
+      items={names.map((name, i) => ({ value: String(i), label: <span className={'folder-lbl' + (i === value ? ' on' : '')}>{name}</span> }))} />
   </>;
 }
 
 function Setup() {
   const [v, setV] = useState('');
   return (
-    <motion.div variants={itemV} className="card glass setup">
+    <div className="card glass setup">
       <div className="setup-icon"><Icon n="cloud" /></div>
       <h2>Підключи папку</h2>
       <p>Встав посилання на папку Google Drive з медитаціями (доступ «Усі, хто має посилання»).</p>
       <input className="field" type="url" inputMode="url" autoComplete="off" autoCapitalize="off" spellCheck={false}
         placeholder="https://drive.google.com/drive/folders/…" value={v} onChange={(e) => setV(e.target.value)} />
       <motion.button className="btn-primary" whileTap={{ scale: 0.97 }} transition={spring} onClick={() => C.saveFolder(v)}>Підключити</motion.button>
-    </motion.div>
+    </div>
   );
 }
 
@@ -86,7 +102,7 @@ function TrackRow({ t, folder, fi, i }) {
     else if (!fresh) C.downloadOne(t);
   };
   return (
-    <motion.li initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ ...soft2, delay: Math.min(i, 12) * 0.025 }} className={'track' + (cur ? ' playing' : '') + (cur && state.paused ? ' paused' : '') + (!have && !dl ? ' missing' : '')}
+    <motion.li className={'track' + (cur ? ' playing' : '') + (cur && state.paused ? ' paused' : '') + (!have && !dl ? ' missing' : '')}
       onClick={play} whileTap={{ scale: 0.985 }}>
       <div className="art art-sm" aria-hidden="true">
         <AnimatePresence initial={false} mode="popLayout">
@@ -133,29 +149,24 @@ export function Images({ openViewer }) {
   let idx = 0;
   return <>
     <Title sub={n ? `${n} ${C.imagesWord(n)}` : ''}>Зображення</Title>
-    {!n && <motion.p variants={textV} className="empty">{state.folderId ? 'Зображень поки немає. Додай папку з ними в Google Drive.' : 'Спершу підключи папку в налаштуваннях.'}</motion.p>}
+    {!n && <p className="empty">{state.folderId ? 'Зображень поки немає. Додай папку з ними в Google Drive.' : 'Спершу підключи папку в налаштуваннях.'}</p>}
     {groups.map((g) => (
-      <motion.div key={g.name} variants={itemV}>
+      <div key={g.name}>
         {groups.length > 1 && <h2 className="gal-title">{g.name}</h2>}
-        <motion.div className="grid" variants={listV} initial="hidden" animate="show">
+        <div className="grid">
           {g.images.map((im) => { const i = idx++; return <Tile key={im.id} im={im} onOpen={(el) => openViewer(i, el)} />; })}
-        </motion.div>
-      </motion.div>
+        </div>
+      </div>
     ))}
   </>;
 }
 
-// Плитки спокійно проявляються одна за одною, без пружини й масштабу (раніше це виглядало як тремтіння)
-const tileV = {
-  hidden: { opacity: 0, y: 6 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.32, ease: [0.25, 0.1, 0.25, 1] } },
-};
 function Tile({ im, onOpen }) {
   const [url, setUrl] = useState(() => C.cachedImageUrl(im));
-  const [loaded, setLoaded] = useState(false);
+  const [loaded, setLoaded] = useState(!!url);   // уже в пам'яті — показуємо одразу, без проявлення (під склом нічого не рухається)
   useEffect(() => { let on = true; C.imageUrl(im).then((u) => on && setUrl(u)).catch(() => {}); return () => { on = false; }; }, [im.id, im.modifiedTime]);
   return (
-    <motion.button variants={tileV}
+    <motion.button
       className={'tile' + (!loaded && url !== null ? ' loading' : '')} aria-label={im.name}
       whileTap={{ scale: 0.96, transition: { duration: 0.12 } }} onClick={(e) => onOpen(e.currentTarget.querySelector('img'))}>
       {url && <img src={url} alt={im.name} className={loaded ? 'loaded' : ''} ref={(el) => { if (el && el.complete && el.naturalWidth && !loaded) setLoaded(true); }} onLoad={() => setLoaded(true)} draggable={false} />}
@@ -210,12 +221,6 @@ export function Settings() {
         </motion.button>
       ))}
       <div className="row slider-row">
-        <div className="slider-head"><span>Затемнення панелей</span><span className="muted">{state.shade}%</span></div>
-        <input className="slider" type="range" min="0" max="100" step="1" aria-label="Затемнення панелей"
-          value={state.shade} style={{ '--v': state.shade + '%' }} onChange={(e) => P.applyShade(+e.target.value, true)} />
-        <div className="slider-ends"><span>Скло</span><span>Темні</span></div>
-      </div>
-      <div className="row slider-row">
         <div className="slider-head"><span>Розмір тексту</span><span className="muted">{sizeName}</span></div>
         <div className="size-pick" role="radiogroup" aria-label="Розмір тексту">
           {P.SIZES.map(([k, name, px]) => (
@@ -235,7 +240,7 @@ export function Settings() {
           <span>{all.length ? <><AnimatedNumber value={have.length} /> з {all.length} {C.plural(all.length, 'треку', 'треків', 'треків')}</> : 'Список ще не отримано'}</span>
           <span className="muted">{all.length ? `${C.fmtBytes(got)} з ${C.fmtBytes(total)}` : ''}</span>
         </div>
-        <div className="meter"><motion.div className="meter-fill" initial={{ width: 0 }} animate={{ width: pct + '%' }} transition={{ type: 'spring', stiffness: 120, damping: 22 }} /></div>
+        <div className="meter"><motion.div className="meter-fill" initial={false} animate={{ width: pct + '%' }} transition={{ type: 'spring', stiffness: 120, damping: 22 }} /></div>
       </div>
       <ActionRow icon={!b ? 'cloud' : b.paused ? 'play' : 'pause'} className="accent" disabled={!all.length} onClick={C.downloadAll}>
         {!b ? 'Завантажити все' : b.paused ? `Продовжити · ${b.done} з ${b.total}` : `Пауза · ${b.done} з ${b.total}`}
@@ -269,11 +274,11 @@ export function Settings() {
 }
 
 const Group = ({ label, foot, children }) => (
-  <motion.div variants={itemV}>
+  <div>
     <h3 className="group-label">{label}</h3>
     <div className="group glass">{children}</div>
     {foot && <p className="group-foot">{foot}</p>}
-  </motion.div>
+  </div>
 );
 
 const ActionRow = ({ icon, className = '', children, ...p }) => (

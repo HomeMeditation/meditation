@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence, animate, useTransform } from 'motion/react';
+import { Glass } from 'glisse';
 import * as C from './core.js';
 import * as P from './player.js';
 import { Icon } from './icons.jsx';
@@ -70,8 +71,10 @@ export function Mini() {
   const { t, d, p } = useProgress();
   return (
     <AnimatePresence>
-      {cur && <motion.div key="mini" className="mini glass" initial={{ y: 220 }} animate={{ y: 0 }}
+      {cur && <motion.div key="mini" className="mini" data-theme="dark" initial={{ y: 220 }} animate={{ y: 0 }}
         exit={{ y: 220, transition: { duration: 0.3, ease: [0.4, 0, 1, 1] } }} transition={{ type: 'spring', stiffness: 300, damping: 30 }}>
+        {/* Те саме скло, що й у панелей вкладок і папок. Лежить окремим шаром під вмістом */}
+        <Glass className="mini-glass" aria-hidden="true" />
         <motion.button className="mini-main" onClick={P.openPlayer} aria-label="Відкрити плеєр" whileTap={{ scale: 0.98 }}>
           <MiniArt t={cur.track} />
           <div className="mini-text">

@@ -33,3 +33,6 @@ const P = {
 export const Icon = ({ n, className, style }) => (
   <svg viewBox="0 0 24 24" className={className} style={style} aria-hidden="true">{P[n]}</svg>
 );
+
+// Лише вміст іконки, без <svg>: для нижньої панелі, де SVG з анімацією свій
+export const iconPath = (n) => P[n];

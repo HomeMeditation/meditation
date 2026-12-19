@@ -25,6 +25,10 @@ class Guard extends Component {
 createRoot(document.getElementById('root')).render(<StrictMode><Guard><App /></Guard></StrictMode>);
 C.load().then(revealApp);
 
+// Chrome на Android справді вигинає сторінку під склом Glisse щокадру й сильно гальмує. Вигин там вимикаємо
+// (офіційний перемикач Glisse), розмиття лишається.
+if (/Android/i.test(navigator.userAgent)) document.documentElement.setAttribute('data-glisse-refraction', 'off');
+
 // Service worker тримає сам застосунок у пам'яті телефону, щоб він відкривався без інтернету
 if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js').catch(() => {});
 

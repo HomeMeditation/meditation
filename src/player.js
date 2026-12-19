@@ -149,20 +149,20 @@ export function setupMediaSession() {
 /* ================= Оформлення ================= */
 export const THEMES = {
   school: { name: 'Школа', meta: '#120a0b', art: 'art-school.png', sw: 'linear-gradient(145deg,#5a1a28,#190d10)' },
-  graphite: { name: 'Онікс', meta: '#151515', art: 'art-onyx.png', sw: 'linear-gradient(145deg,#454545,#151515)' },
+  graphite: { name: 'Онікс', meta: '#0F0F11', art: 'art-onyx.png', sw: 'linear-gradient(145deg,#2A2A2C,#0F0F11)' },
 };
-// За замовчуванням — «Онікс». Мітка themeV один раз (оновлення до 3.3.7) переводить на нього всіх,
+// За замовчуванням — «Школа». Мітка themeV один раз (оновлення до 3.4.0) переводить на нього всіх,
 // далі вибір користувача зберігається. Той самий ключ перевіряє скрипт в index.html.
-const THEME_VERSION = '4';
+const THEME_VERSION = '5';
 function savedTheme() {
   try {
     if (localStorage.getItem('themeV') !== THEME_VERSION) {
       localStorage.setItem('themeV', THEME_VERSION);
-      localStorage.setItem('theme', 'graphite');
+      localStorage.setItem('theme', 'school');
     }
     const t = localStorage.getItem('theme');
-    return THEMES[t] ? t : 'graphite';
-  } catch (_) { return 'graphite'; }
+    return THEMES[t] ? t : 'school';
+  } catch (_) { return 'school'; }
 }
 export function applyTheme(name) {
   state.theme = name;
@@ -174,27 +174,6 @@ export function applyTheme(name) {
   emit();
 }
 applyTheme(savedTheme());
-
-/* Затемнення панелей: 0 — прозоре скло, 100 — майже суцільні темні */
-export const SHADE_DEFAULT = 47;
-export function applyShade(v, save) {
-  v = Math.max(0, Math.min(100, Math.round(v)));
-  state.shade = v;
-  document.documentElement.style.setProperty('--shade', (v / 100 * 0.8).toFixed(3));
-  if (save) { try { localStorage.setItem('shade', String(v)); } catch (_) { /* ignore */ } }
-  emit();
-}
-// Мітка shadeV один раз (востаннє — оновлення до 3.3.7) ставить усім затемнення 47%;
-// далі вибір користувача зберігається як завжди. Той самий ключ перевіряє скрипт в index.html.
-const SHADE_VERSION = '3';
-try {
-  if (localStorage.getItem('shadeV') !== SHADE_VERSION) {
-    localStorage.setItem('shadeV', SHADE_VERSION);
-    localStorage.setItem('shade', String(SHADE_DEFAULT));
-  }
-  const s = localStorage.getItem('shade');
-  applyShade(s === null ? SHADE_DEFAULT : +s, false);
-} catch (_) { applyShade(SHADE_DEFAULT, false); }
 
 /* Розмір тексту: свій вибір не залежить від налаштувань iPhone; «Авто» — як у системі */
 export const SIZES = [['1', 'Стандартний', 15], ['1.12', 'Більший', 18], ['1.25', 'Великий', 21], ['1.4', 'Найбільший', 24], ['system', 'Як у iPhone', 14]];

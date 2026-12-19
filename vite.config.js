@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import fs from 'node:fs';
 import path from 'node:path';
+import glissePatch from './glisse-patch.js';
 
 // Сайт живе за адресою https://homemeditation.github.io/meditation/
 // Service worker збирається разом із сайтом: у нього вписується список усіх файлів поточної версії,
@@ -25,6 +26,8 @@ function serviceWorker() {
 
 export default defineConfig({
   base: '/meditation/',
-  plugins: [react(), serviceWorker()],
+  plugins: [glissePatch(), react(), serviceWorker()],
+  // Glisse не пакуємо наперед у режимі розробки — інакше латка до нього не дійде
+  optimizeDeps: { exclude: ['glisse'] },
   server: { port: 8123, strictPort: true },
 });
