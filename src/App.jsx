@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence, MotionConfig, useMotionValue, useTransform, animate } from 'motion/react';
 import * as C from './core.js';
 import { Icon } from './icons.jsx';
@@ -10,7 +10,7 @@ import { Viewer } from './Viewer.jsx';
 import { TimerScreen, PresetEditor, Practice } from './Timer.jsx';
 
 const { state } = C;
-// Вкладка Glisse завжди 72 px, слово «Налаштування» в неї не влазить (75 px), тож підпис коротший. Екран зветься, як і раніше.
+// Підпис вкладки коротший за назву екрана «Налаштування»: так рівніше на вузьких iPhone
 const TABS = [['audio', 'Аудіо', 'note'], ['timer', 'Таймер', 'timer'], ['images', 'Зображення', 'photo'], ['settings', 'Опції', 'gear']];
 
 /* ---------- Скло «живе» під пальцем (аналог .interactive() з iOS) ----------
@@ -58,9 +58,21 @@ function usePullToSync(enabled, onTrigger) {
   return pull;
 }
 
+/* З'явився міні-плеєр, а сторінка стоїть у самому низу — підсуваємо її, щоб він не накрив останній рядок */
+function useMiniRoom(on) {
+  const bottom = useRef(false);
+  useEffect(() => {
+    const f = () => { bottom.current = window.scrollY > 0 && window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 72; };
+    f(); window.addEventListener('scroll', f, { passive: true });
+    return () => window.removeEventListener('scroll', f);
+  }, []);
+  useLayoutEffect(() => { if (on && bottom.current) window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' }); }, [on]);
+}
+
 export default function App() {
   useStore();
   useGlassLight();
+  useMiniRoom(!!state.current);
   const tab = state.view;
   const idx = Math.max(0, TABS.findIndex((t) => t[0] === tab));
   const [viewer, setViewer] = useState(null); // { i, from }
@@ -115,7 +127,7 @@ export default function App() {
         <motion.div style={{ y: pageY }}>
           {/* Сторінки перемикаються миттєво, без ковзання й фейду: інакше під склом панелі все рухається,
               телефон щокадру заново розмиває сторінку, і панель гальмує (перевірено на iPhone в «Комуналці») */}
-          {state.ready && <main key={tab} className="screen">
+          {state.ready && <main key={tab} className={'screen' + (state.current ? ' has-mini' : '')}>
             <Screen openViewer={(i, from) => setViewer({ i, from })} />
           </main>}
         </motion.div>
