@@ -314,7 +314,12 @@ async function startPreset(p) {
   } else if (mid) toast('Музику з цього пресета не знайдено в списку', 'err', 3500);
   keepAwake();
   document.body.style.overflow = 'hidden';
-  ctx.onstatechange = () => { if (run && ctx && ctx.state !== 'running' && !run.paused && run.phase !== 'done') pauseRun(); };
+  // Дзвони зупинила система (дзвінок, інший застосунок) — ставимо таймер на паузу. Перевіряємо трохи згодом:
+  // сигнал від нашої ж паузи приходить із запізненням, і щойно продовжений таймер знову зупинявся б
+  const c = ctx;
+  c.onstatechange = () => {
+    if (c.state !== 'running') setTimeout(() => { if (run && ctx === c && c.state !== 'running' && !run.paused && run.phase !== 'done') pauseRun(); }, 600);
+  };
   tick = setInterval(update, 250);
   update();
 }
@@ -325,7 +330,7 @@ function update() {
   if (e < W) { run.phase = 'warmup'; run.left = W - e; run.elapsed = 0; }
   else if (e < W + T) {
     run.phase = 'practice'; run.elapsed = e - W; run.left = T - run.elapsed;
-    if (music && !musicStarted) { musicStarted = true; P.audio.currentTime = 0; P.audio.play().catch(() => {}); }
+    if (music && !musicStarted) { musicStarted = true; P.audio.currentTime = 0; playMusic(); }
   } else if (run.phase !== 'done') {
     run.phase = 'done'; run.elapsed = T; run.left = 0; run.dark = false;
     if (music && state.current && state.current.track.id === music.t.id) pauseMusic();   // музику накриває кінцевий дзвін
@@ -348,20 +353,28 @@ export function resumeRun() {
   if (!run || !run.paused) return;
   run.paused = false;
   if (ctx) ctx.resume();
-  if (musicStarted && run.phase === 'practice') P.audio.play().catch(() => {});
+  if (musicStarted && run.phase === 'practice') playMusic();
   keepAwake();
   publish();
 }
 // Музика й таймер завжди разом: пауза/відтворення з Dynamic Island чи екрана блокування керує й таймером
+// Події play/pause браузер надсилає із запізненням, коли звук уже міг змінити стан. Тому: свою паузу позначаємо,
+// поки не прийде її подія, а подію, що вже не відповідає стану звуку, пропускаємо. Інакше таймер і музика
+// по колу вмикають і зупиняють одне одного (було до 3.4.1: після підготовки музика мовчала, а таймер стояв).
 let selfPause = false;
-const pauseMusic = () => { if (!P.audio.paused) { selfPause = true; P.audio.pause(); selfPause = false; } };
+const pauseMusic = () => { if (!P.audio.paused) { selfPause = true; P.audio.pause(); } };
+const playMusic = () => {
+  selfPause = false;
+  P.audio.play().catch((e) => { if (run && !run.paused && e.name === 'NotAllowedError') toast('iPhone не дозволив увімкнути музику. Натисніть паузу, а потім ▶', 'err', 5000); });
+};
 P.audio.addEventListener('play', () => {
-  if (!run || !music || !state.current || state.current.track.id !== music.t.id) return;
+  if (P.audio.paused || !run || !music || !state.current || state.current.track.id !== music.t.id) return;
   if (run.phase === 'warmup' || run.phase === 'done' || !musicStarted) pauseMusic();
   else if (run.paused) resumeRun();
 });
 P.audio.addEventListener('pause', () => {
-  if (selfPause || !run || !music || !musicStarted || run.phase !== 'practice' || run.paused) return;
+  const own = selfPause; selfPause = false;
+  if (own || !P.audio.paused || !run || !music || !musicStarted || run.phase !== 'practice' || run.paused) return;
   pauseRun();
 });
 export function setDark(on) { if (run) { run.dark = on; publish(); } }
