@@ -842,6 +842,7 @@ html[data-theme] .practice .glass-btn { background: var(--tile2); box-shadow: no
 html[data-theme] .practice .glass-btn::before { display: none; }
 html[data-theme] .eq { background: none; }              /* квадратик «зараз грає» — тієї ж світлості, що й номери */
 html[data-theme] .mini .art { background-color: rgba(0, 0, 0, .3); }
+html[data-theme] .mini .art.has-img { background-color: #000; background-repeat: no-repeat; }   /* чорне, як поля картинки: її край у колі не видно */
 html[data-theme] .size-pill { background: rgba(255, 255, 255, .14); border-color: transparent; }
 /* Панель великого плеєра: та сама плитка, кнопки — друга поверхня */
 html[data-theme] .player-panel.glass { background: var(--tile); box-shadow: inset 0 0 0 1px var(--line); -webkit-backdrop-filter: none; backdrop-filter: none; }

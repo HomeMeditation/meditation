@@ -97,12 +97,31 @@ export function Mini() {
   );
 }
 
-// Обкладинка в міні-плеєрі — те саме зображення, що й у великому плеєрі
+// Обкладинка в міні-плеєрі — те саме зображення, що й у великому плеєрі. Малюнок вписаний у коло цілком:
+// масштаб береться від найдальшої від центру точки малюнка, а чорні поля картинки лишаються за колом
+const MINI_ART = 44, MINI_ART_GAP = 2;
+function fitCircle({ x0, x1, y0, y1, aspect, r }) {
+  const S = (MINI_ART / 2 - MINI_ART_GAP) / r;
+  return {
+    backgroundSize: `auto ${S.toFixed(1)}px`,
+    backgroundPosition: `${(MINI_ART / 2 - ((x0 + x1) / 2) * aspect * S).toFixed(1)}px ${(MINI_ART / 2 - ((y0 + y1) / 2) * S).toFixed(1)}px`,
+  };
+}
 function MiniArt({ t }) {
   const im = C.playerImage();
   const [url, setUrl] = useState(() => C.cachedImageUrl(im));
+  const [, measured] = useState(null);
   useEffect(() => { if (im) C.imageUrl(im).then(setUrl).catch(() => {}); }, [im && im.id]);
-  return <div className={'art art-sm' + (url ? ' has-img' : '')} style={url ? { backgroundImage: `url("${url}")` } : undefined}>
+  useEffect(() => {
+    if (!url || boxes.has(url)) return;
+    let on = true;
+    measureArt(url).catch(() => boxes.set(url, null)).then(() => { if (on) measured(url); });
+    return () => { on = false; };
+  }, [url]);
+  const ready = !!url && boxes.has(url); // до вимірювання малюнок не показуємо, щоб він не стрибав
+  const box = ready && boxes.get(url);
+  return <div className={'art art-sm' + (ready ? ' has-img' : '')}
+    style={ready ? { backgroundImage: `url("${url}")`, ...(box ? fitCircle(box) : { backgroundSize: 'contain' }) } : undefined}>
     <span className="num">{C.trackNum(t.name)}</span>
   </div>;
 }
@@ -110,7 +129,9 @@ function MiniArt({ t }) {
 /* ================= Повноекранний плеєр ================= */
 // Вписує малюнок повністю у вільне місце між верхом і панеллю керування.
 // Межі малюнка (без чорного тла) міряються з самої картинки, тож підійде й інше зображення.
+const boxes = new Map(); // url → межі малюнка
 async function measureArt(url) {
+  if (boxes.get(url)) return boxes.get(url);
   const im = new Image(); im.src = url; await im.decode();
   const w = 160, h = Math.max(1, Math.round(w * im.naturalHeight / im.naturalWidth));
   const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -121,9 +142,21 @@ async function measureArt(url) {
     const i = (y * w + x) * 4;
     if (Math.max(d[i], d[i + 1], d[i + 2]) > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   }
-  return x1 < 0
-    ? { x0: 0, x1: 1, y0: 0, y1: 1, aspect: w / h }
-    : { x0: x0 / w, x1: (x1 + 1) / w, y0: y0 / h, y1: (y1 + 1) / h, aspect: im.naturalWidth / im.naturalHeight };
+  const aspect = im.naturalWidth / im.naturalHeight;
+  let box;
+  if (x1 < 0) box = { x0: 0, x1: 1, y0: 0, y1: 1, aspect, r: Math.hypot(aspect, 1) / 2 };
+  else {
+    // r — відстань від центру малюнка до його найдальшої точки, у частках висоти картинки
+    const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+    let far = 0;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const i = (y * w + x) * 4;
+      if (Math.max(d[i], d[i + 1], d[i + 2]) > 40) far = Math.max(far, Math.hypot(x - mx, y - my));
+    }
+    box = { x0: x0 / w, x1: (x1 + 1) / w, y0: y0 / h, y1: (y1 + 1) / h, aspect, r: (far + 0.5) / h };
+  }
+  boxes.set(url, box);
+  return box;
 }
 
 export function Player({ sheetY }) {
